@@ -1,0 +1,68 @@
+# =========================
+# Python
+# =========================
+
+__pycache__/
+*.py[cod]
+*.pyo
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# =========================
+# Virtual environment
+# =========================
+
+.venv/
+venv/
+env/
+
+# =========================
+# Environment / secrets
+# =========================
+
+.env
+.env.*
+!.env.example
+
+# =========================
+# Local databases
+# =========================
+
+*.duckdb
+*.duckdb.wal
+*.duckdb.tmp
+
+# =========================
+# Local / generated data
+# =========================
+
+data/raw/*
+data/processed/*
+data/database/*
+
+# =========================
+# Jupyter
+# =========================
+
+.ipynb_checkpoints/
+
+# =========================
+# IDE
+# =========================
+
+.idea/
+
+# =========================
+# macOS
+# =========================
+
+.DS_Store
+
+# =========================
+# Temporary / generated files
+# =========================
+
+tmp/
+outputs/
