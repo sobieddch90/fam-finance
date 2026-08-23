@@ -1,263 +1,212 @@
 # Fam-Finance — Data Model
 
-**Version:** 1.0
-**Status:** Defined
+**Version:** 1.1  
+**Status:** Defined  
 **Last updated:** 2026-08-23
 
 ---
 
-## 1. Purpose
+## Purpose
 
-The Data Model defines the information structure required by Fam-Finance and translates the Business and Functional Requirements into logical entities, relationships, and data rules.
+This document defines the logical data model for Fam-Finance.
 
-It supports:
+It describes:
 
-- Financial transaction ingestion and traceability.
-- Expense, income, and transfer separation.
-- Rule-based transaction categorization.
-- Category, Expense Type, and Family Member classification.
-- Pending transaction review and reprocessing.
-- Budget vs Actual analysis.
-- Monthly financial analysis.
+- Core entities.
+- Source and configuration data.
+- Analytical datasets.
+- Relationships.
+- Keys and identifiers.
+- Data integrity rules.
+- Derived financial concepts.
 
-The model follows the project's Medallion architecture:
-
-```text
-Raw → Staging → Intermediate → Marts
-```
-
----
-
-# 2. Model Overview
-
-The core model is organized around four domains:
+The model supports the requirements defined in:
 
 ```text
-┌───────────────────────────────────────────────┐
-│                 REFERENCE DATA                │
-│ Source · Account · Category · Expense Type    │
-│ Family Member                                 │
-└───────────────────────┬───────────────────────┘
-                        │
-                        ▼
-┌───────────────────────────────────────────────┐
-│                  TRANSACTIONS                 │
-│ Source transactions + business classification│
-└───────────────────────┬───────────────────────┘
-                        │
-             ┌──────────┴──────────┐
-             ▼                     ▼
-        Classification          Financial
-             │                   Semantics
-             ▼                     ▼
-      Category / Type /       Expense / Income /
-      Family Member           Transfer
-             │
-             └──────────┬──────────┘
-                        ▼
-                 Analytical Marts
+business_requirements.md
+        ↓
+functional_requirements.md
+        ↓
+architecture.md
+        ↓
+data_model.md
 ```
 
-The model deliberately keeps **Category** and **Expense Type** independent.
+This document focuses on the structure and meaning of the data rather than its physical implementation.
 
 ---
 
-# 3. Core Entities
+## Data Model Overview
 
-| Entity | Purpose | Grain |
-|---|---|---|
-| `source` | Financial institution/provider | One source |
-| `account` | Financial account | One account |
-| `transaction` | Logical financial transaction | One transaction |
-| `category` | High-level expense classification | One category |
-| `expense_type` | Independent expense classification | One expense type |
-| `family_member` | Person attributed to transaction | One member |
-| `categorization_rule` | Automatic classification rule | One rule |
-| `category_default_expense_type` | Default Expense Type for a Category | One default mapping |
-| `income` | Income record | One income event |
-| `budget` | Planned spending | One budget allocation |
+The model is organized around five main areas:
+
+```text
+Source Data
+     │
+     ▼
+Transactions
+     │
+     ├── Classification
+     ├── Income
+     ├── Expenses
+     └── Transfers
+     
+Reference Data
+     │
+     └── Classification Rules
+
+Budget Data
+     │
+     └── Budget vs Actual
+
+Analytical Data
+     │
+     └── Financial Reporting
+```
+
+The central business entity is the **Transaction**.
 
 ---
 
-# 4. Reference Data
+## Core Entities
 
-## 4.1 Source
+The logical model contains the following core entities:
 
-`source` identifies the financial institution or provider.
-
-| Field | Description |
+| Entity | Purpose |
 |---|---|
-| `source_id` | Primary identifier |
-| `source_name` | Human-readable name |
-| `is_active` | Active/inactive status |
+| Source | Identifies the origin of financial data |
+| Account | Identifies the financial account |
+| Transaction | Represents a financial event |
+| Category | Defines the expense classification |
+| Expense Type | Defines the nature of an expense |
+| Family Member | Identifies the person associated with an expense |
+| Classification Rule | Defines deterministic transaction classification |
+| Budget | Defines planned spending |
+| Budget Item | Defines planned spending for a category and period |
+
+These entities form the foundation for the analytical datasets.
 
 ---
 
-## 4.2 Account
+## Source Data
 
-`account` represents a financial account belonging to a Source.
+A **Source** represents the origin of financial transactions.
 
-| Field | Description |
-|---|---|
-| `account_id` | Primary identifier |
-| `source_id` | Source reference |
-| `account_name` | Account name |
-| `account_type` | Account type |
-| `currency` | Default currency |
-| `is_active` | Active/inactive status |
+Examples include:
+
+```text
+Bank account
+Credit card
+Financial institution
+Financial export
+```
+
+A Source should provide enough information to identify where a transaction originated.
+
+Conceptually:
+
+```text
+Source
+------
+source_id
+source_name
+source_type
+```
+
+Source information is used for:
+
+- Traceability.
+- Source-specific ingestion.
+- Transaction identification.
+- Reprocessing.
+
+The original source files remain the authoritative input data.
+
+---
+
+## Account
+
+An **Account** represents a financial account from which transactions originate or to which transactions belong.
+
+Examples:
+
+```text
+Checking account
+Savings account
+Credit card
+Investment account
+```
+
+Conceptually:
+
+```text
+Account
+-------
+account_id
+source_id
+account_name
+account_type
+currency
+```
 
 Relationship:
 
 ```text
-Source 1 ─── N Account
+Source
+   │
+   └──< Account
 ```
 
----
-
-## 4.3 Category
-
-`category` represents the high-level classification of an expense.
-
-| Field | Description |
-|---|---|
-| `category_id` | Primary identifier |
-| `category_name` | Category name |
-| `description` | Optional description |
-| `is_active` | Active/inactive status |
-
-Category values are maintained in **English**.
-
-`Other Expenses` is the fallback category for transactions that cannot currently be classified.
+An account belongs to a Source.
 
 ---
 
-## 4.4 Expense Type
+## Transaction
 
-`expense_type` represents an independent classification dimension.
+A **Transaction** represents a financial event.
 
-| Field | Description |
-|---|---|
-| `expense_type_id` | Primary identifier |
-| `expense_type_name` | Expense Type name |
-| `description` | Optional description |
-| `is_active` | Active/inactive status |
+It is the central entity of the model.
 
-There is no mandatory:
+Conceptually:
 
 ```text
-Category → Expense Type
-```
-
-hierarchy.
-
-A Category can provide a **default** Expense Type, but the two dimensions remain logically independent.
-
----
-
-## 4.5 Family Member
-
-`family_member` identifies the family member associated with a transaction.
-
-| Field | Description |
-|---|---|
-| `family_member_id` | Primary identifier |
-| `member_name` | Member name |
-| `is_active` | Active/inactive status |
-
-`family_member_id` may be null when an expense belongs to the family as a whole.
-
----
-
-# 5. Transaction Model
-
-Transactions are processed through three conceptual stages:
-
-```text
-Raw Source
-    ↓
-Staging Transaction
-    ↓
-Logical Transaction
-```
-
-## 5.1 Staging Transaction
-
-`stg_transactions` standardizes source records before business classification.
-
-| Field | Description |
-|---|---|
-| `staging_transaction_id` | Staging record identifier |
-| `source_transaction_id` | Original source identifier, when available |
-| `transaction_date` | Transaction date |
-| `description` | Original description |
-| `amount` | Normalized amount |
-| `currency` | Currency |
-| `source_id` | Source |
-| `account_id` | Account |
-| `source_file` | Raw file |
-| `source_row_number` | Original row, when applicable |
-| `ingestion_timestamp` | Ingestion timestamp |
-| `period` | `YYYY-MM` period |
-
-Staging is responsible for **standardization and lineage**, not final business classification.
-
----
-
-## 5.2 Logical Transaction
-
-`int_transactions` represents one logical financial transaction after business enrichment.
-
-| Field | Description |
-|---|---|
-| `transaction_id` | Stable transaction identifier |
-| `source_transaction_id` | Original source identifier |
-| `transaction_date` | Transaction date |
-| `period` | `YYYY-MM` |
-| `description` | Original description |
-| `normalized_description` | Normalized matching value |
-| `amount` | Transaction amount |
-| `currency` | Currency |
-| `source_id` | Source |
-| `account_id` | Account |
-| `category_id` | Final Category |
-| `expense_type_id` | Final Expense Type |
-| `family_member_id` | Final Member |
-| `financial_type` | `EXPENSE`, `INCOME`, or `TRANSFER` |
-| `review_status` | Classification review state |
-| `source_file` | Originating Raw file |
-| `ingestion_timestamp` | Processing timestamp |
-
----
-
-# 6. Transaction Identity
-
-A logical transaction must have a stable `transaction_id`.
-
-When the source provides a reliable transaction identifier, it should be preserved as:
-
-```text
+Transaction
+-----------
+transaction_id
 source_transaction_id
+source_id
+account_id
+transaction_date
+description
+amount
+currency
+financial_type
+category_id
+expense_type_id
+family_member_id
+review_status
+source_file
 ```
 
-When no reliable identifier exists, the system may derive a deterministic fingerprint using relevant source attributes, such as:
+The final physical schema may contain additional technical attributes.
 
-```text
-source
-+ account
-+ transaction_date
-+ amount
-+ description
-```
+### Transaction Identity
 
-The implementation may evolve, but the requirement is:
+`transaction_id` represents the canonical identity of the transaction within Fam-Finance.
 
-> Reprocessing the same source transaction must not create a new logical transaction.
+`source_transaction_id` represents the identifier supplied by the originating source when available.
+
+When a reliable source identifier is unavailable, a deterministic fingerprint may be used to establish transaction identity.
+
+The transaction identity must remain stable across reprocessing.
 
 ---
 
-# 7. Financial Semantics
+## Financial Type
 
-Every financial transaction belongs to one of three conceptual types:
+Every transaction belongs to a financial type.
+
+The initial supported values are:
 
 ```text
 EXPENSE
@@ -265,39 +214,21 @@ INCOME
 TRANSFER
 ```
 
-### Expense
+Financial type determines how a transaction participates in financial calculations.
 
-Represents money spent and participates in expense analysis and budgets.
+| Financial Type | Expense | Income | Available Funds |
+|---|---:|---:|---:|
+| EXPENSE | Yes | No | Decreases |
+| INCOME | No | Yes | Increases |
+| TRANSFER | No | No | No effect |
 
-### Income
-
-Represents money received and is modeled independently from expenses.
-
-### Transfer
-
-Represents movement of money between accounts and must not be counted as either income or expense.
+Transfers therefore do not represent income or expenses.
 
 ---
 
-# 8. Classification Model
+## Expense Classification
 
-Transaction classification is deterministic and rule-based.
-
-```mermaid
-flowchart TD
-    TX[Transaction] --> RULES[Categorization Rules]
-
-    RULES --> MATCH{Match?}
-
-    MATCH -->|Yes| CLASSIFIED[Classified]
-    MATCH -->|No| REVIEW[Other Expenses<br/>Needs Review]
-
-    REVIEW --> IMPROVE[Improve Rules]
-    IMPROVE --> REPROCESS[Reprocess Pending Transactions]
-    REPROCESS --> CLASSIFIED
-```
-
-The classification dimensions are independent:
+Expense transactions may be classified using three business dimensions:
 
 ```text
 Category
@@ -305,190 +236,246 @@ Expense Type
 Family Member
 ```
 
-A rule may assign one or more of these values.
+These dimensions are independent but may be used together for analysis.
 
----
-
-# 9. Categorization Rules
-
-`categorization_rule` defines automatic classification logic.
-
-| Field | Description |
-|---|---|
-| `rule_id` | Primary identifier |
-| `priority` | Evaluation priority |
-| `rule_name` | Human-readable name |
-| `enabled` | Whether rule is active |
-| `match_type` | Matching strategy |
-| `match_field` | Field evaluated |
-| `operator` | Comparison operator |
-| `match_value` | Matching value |
-| `category_id` | Optional Category |
-| `expense_type_id` | Optional Expense Type |
-| `family_member_id` | Optional Member |
-
-Complex rules may use a separate condition structure:
+Conceptually:
 
 ```text
-categorization_rule
-        │
-        └── N rule_conditions
+Transaction
+    │
+    ├── Category
+    ├── Expense Type
+    └── Family Member
 ```
-
-This is an implementation option rather than a requirement for the first version.
 
 ---
 
-# 10. Category Default
+## Category
 
-`category_default_expense_type` stores an optional default Expense Type for a Category.
+A **Category** represents the primary business classification of an expense.
 
-| Field | Description |
-|---|---|
-| `category_id` | Category |
-| `expense_type_id` | Default Expense Type |
-| `effective_from` | Optional start date |
-| `effective_to` | Optional end date |
-| `is_active` | Active/inactive status |
+Examples may include:
+
+```text
+Housing
+Food
+Transportation
+Education
+Health
+Entertainment
+Shopping
+```
+
+Conceptually:
+
+```text
+Category
+--------
+category_id
+category_name
+description
+active
+```
+
+Categories are controlled reference data.
+
+They should not be embedded directly as free-text values in transactions.
+
+---
+
+## Expense Type
+
+An **Expense Type** represents a secondary classification describing the nature of an expense.
+
+Examples may include:
+
+```text
+Fixed
+Variable
+Recurring
+One-time
+```
+
+Conceptually:
+
+```text
+Expense Type
+------------
+expense_type_id
+expense_type_name
+description
+active
+```
+
+Expense Types are controlled reference data.
+
+---
+
+## Family Member
+
+A **Family Member** represents a person associated with a financial expense.
+
+Conceptually:
+
+```text
+Family Member
+-------------
+family_member_id
+name
+active
+```
+
+The model should use an identifier rather than storing the member's name directly on every transaction.
+
+Family Member information is reference data.
+
+---
+
+## Classification Rule
+
+A **Classification Rule** defines how transactions are assigned business attributes.
+
+Conceptually:
+
+```text
+Classification Rule
+-------------------
+rule_id
+rule_priority
+rule_condition
+category_id
+expense_type_id
+family_member_id
+active
+```
+
+Rules are evaluated deterministically.
+
+A rule may use transaction attributes such as:
+
+```text
+description
+normalized description
+amount
+source
+account
+financial type
+```
+
+The exact rule representation is an implementation concern and may evolve without changing the core transaction model.
+
+---
+
+## Classification Status
+
+Transactions have a review status that indicates whether their derived classification is considered complete.
+
+Initial states include:
+
+```text
+CLASSIFIED
+NEEDS_REVIEW
+```
+
+A transaction that cannot currently be classified remains a valid transaction.
+
+Conceptually:
+
+```text
+Transaction
+     │
+     ▼
+Classification
+     │
+     ├── CLASSIFIED
+     │
+     └── NEEDS_REVIEW
+```
+
+`NEEDS_REVIEW` indicates a classification gap rather than invalid source data.
+
+---
+
+## Pending Classification
+
+Transactions requiring review are not manually overridden.
+
+The resolution process is:
+
+```text
+Needs Review
+     ↓
+Review transaction patterns
+     ↓
+Create or improve rule
+     ↓
+Reprocess
+     ↓
+Classified transaction
+```
+
+The transaction identity remains unchanged during this process.
+
+---
+
+## Budget
+
+A **Budget** represents planned spending for a defined period.
+
+Budget information is independent from actual transactions.
+
+Conceptually:
+
+```text
+Budget
+------
+budget_id
+period
+status
+```
+
+A Budget contains one or more Budget Items.
+
+Relationship:
+
+```text
+Budget
+   │
+   └──< Budget Item
+```
+
+---
+
+## Budget Item
+
+A **Budget Item** represents the planned amount for a specific category and period.
+
+Conceptually:
+
+```text
+Budget Item
+-----------
+budget_item_id
+budget_id
+category_id
+planned_amount
+```
 
 The relationship is:
 
 ```text
-Category
+Budget
    │
-   └── Default Expense Type
+   └──< Budget Item
+             │
+             └──> Category
 ```
 
-This is **configuration**, not a hierarchical dependency.
+Budget values represent planned spending and do not modify historical transactions.
 
 ---
 
-# 11. Pending Transactions
-
-Transactions that cannot be sufficiently classified receive:
-
-```text
-category = Other Expenses
-review_status = NEEDS_REVIEW
-```
-
-Pending transactions are not resolved through transaction-specific overrides.
-
-The intended process is:
-
-```text
-Pending Transaction
-        ↓
-Identify Pattern
-        ↓
-Improve Categorization Rule
-        ↓
-Reprocess Pending Transactions
-        ↓
-Updated Classification
-```
-
-This keeps the categorization logic centralized and deterministic.
-
----
-
-# 12. Reprocessing Rules
-
-Reprocessing must:
-
-- Preserve `transaction_id`.
-- Preserve source lineage.
-- Preserve date and amount.
-- Re-evaluate categorization rules.
-- Update derived classification fields when appropriate.
-- Remove the transaction from `NEEDS_REVIEW` when successfully classified.
-- Never create a duplicate logical transaction.
-
-The original financial event does not change; only its derived classification may change.
-
----
-
-# 13. Income
-
-Income is modeled separately from expense transactions.
-
-`income` represents one income event.
-
-| Field | Description |
-|---|---|
-| `income_id` | Primary identifier |
-| `income_date` | Income date |
-| `period` | `YYYY-MM` |
-| `description` | Description |
-| `amount` | Amount |
-| `currency` | Currency |
-| `income_type` | Income classification |
-| `source` | Income origin |
-| `created_at` | Creation timestamp |
-| `updated_at` | Last update |
-
-Income does not require Category or Expense Type.
-
----
-
-# 14. Transfers
-
-The model recognizes:
-
-```text
-financial_type = TRANSFER
-```
-
-Transfers are excluded from:
-
-```text
-Total Income
-Total Expenses
-```
-
-The initial implementation does not require a complete transfer-matching subsystem.
-
-Future transfer enhancements may introduce:
-
-```text
-transfer_group_id
-source_account_id
-destination_account_id
-```
-
-if required.
-
----
-
-# 15. Budget
-
-`budget` represents planned spending independently from actual transactions.
-
-| Field | Description |
-|---|---|
-| `budget_id` | Primary identifier |
-| `period` | `YYYY-MM` |
-| `category_id` | Category |
-| `expense_type_id` | Optional Expense Type |
-| `family_member_id` | Optional Member |
-| `planned_amount` | Budget amount |
-| `currency` | Currency |
-| `created_at` | Creation timestamp |
-| `updated_at` | Last update |
-
-Budget can exist at different granularities:
-
-```text
-Category
-Category + Expense Type
-Category + Family Member
-```
-
-Not all dimensions are mandatory.
-
----
-
-# 16. Analytical Marts
+## Analytical Datasets
 
 The main analytical datasets are:
 
@@ -499,309 +486,291 @@ mart_budget
 mart_monthly_financials
 ```
 
-### `mart_expenses`
+These datasets provide business-oriented views of the underlying data.
 
-One row per final expense transaction.
+### mart_expenses
 
-### `mart_income`
+Contains expense transactions prepared for analysis.
 
-One row per analytical income event.
+Typical analytical attributes include:
 
-### `mart_budget`
+```text
+transaction
+date
+account
+category
+expense type
+family member
+amount
+review status
+```
 
-One row per budget allocation.
+### mart_income
 
-### `mart_monthly_financials`
+Contains income transactions prepared for analysis.
 
-One row per financial period.
+Income does not require expense classification.
 
----
+### mart_budget
 
-# 17. Monthly Financial Model
+Contains budget information prepared for budget analysis.
 
-Monthly financial analysis is derived from the independent financial domains:
+### mart_monthly_financials
+
+Provides monthly financial metrics combining:
 
 ```text
 Income
-   +
 Expenses
-   +
 Budget
 ```
 
-The key calculation is:
+Core metrics include:
 
 ```text
-Available Funds = Total Income - Total Expenses
+Available Funds
+Actual Spending
+Budget
+Variance
+Remaining Budget
 ```
 
-Budget comparison is:
+---
+
+## Financial Calculations
+
+The main financial calculations are:
 
 ```text
-Variance = Actual - Budget
+Available Funds
+    = Income - Expenses
 ```
 
 ```text
-Remaining Budget = Budget - Actual
+Variance
+    = Actual - Budget
+```
+
+```text
+Remaining Budget
+    = Budget - Actual
 ```
 
 Transfers are excluded from these calculations.
 
 ---
 
-# 18. Relationships
+## Relationships
 
-The core relationships are:
+The core logical relationships are:
+
+```text
+Source
+   │
+   └──< Account
+            │
+            └──< Transaction
+                      │
+                      ├──> Category
+                      ├──> Expense Type
+                      └──> Family Member
+
+
+Classification Rule
+        │
+        ├──> Category
+        ├──> Expense Type
+        └──> Family Member
+
+
+Budget
+   │
+   └──< Budget Item
+              │
+              └──> Category
+```
+
+Conceptually:
 
 ```mermaid
 erDiagram
-    SOURCE ||--o{ ACCOUNT : has
-    ACCOUNT ||--o{ TRANSACTION : contains
+    SOURCE ||--o{ ACCOUNT : contains
+    ACCOUNT ||--o{ TRANSACTION : generates
 
     CATEGORY ||--o{ TRANSACTION : classifies
     EXPENSE_TYPE ||--o{ TRANSACTION : classifies
     FAMILY_MEMBER ||--o{ TRANSACTION : attributes
 
-    CATEGORY ||--o| CATEGORY_DEFAULT : defines
-    EXPENSE_TYPE ||--o{ CATEGORY_DEFAULT : defaults
+    CATEGORY ||--o{ CLASSIFICATION_RULE : assigns
+    EXPENSE_TYPE ||--o{ CLASSIFICATION_RULE : assigns
+    FAMILY_MEMBER ||--o{ CLASSIFICATION_RULE : assigns
 
-    CATEGORY ||--o{ BUDGET : applies_to
-    EXPENSE_TYPE ||--o{ BUDGET : applies_to
-    FAMILY_MEMBER ||--o{ BUDGET : applies_to
-```
-
-There is intentionally **no `manual_override` entity or relationship**.
-
----
-
-# 19. Data Layers
-
-The logical entities are implemented across the project's Medallion layers.
-
-```text
-┌──────────────────────────┐
-│ RAW                      │
-│ Original source files    │
-└────────────┬─────────────┘
-             ↓
-┌──────────────────────────┐
-│ STAGING                  │
-│ Source standardization   │
-└────────────┬─────────────┘
-             ↓
-┌──────────────────────────┐
-│ INTERMEDIATE             │
-│ Business enrichment      │
-└────────────┬─────────────┘
-             ↓
-┌──────────────────────────┐
-│ MARTS                    │
-│ Analytical datasets      │
-└──────────────────────────┘
-```
-
-### Raw
-
-Immutable source data.
-
-### Staging
-
-Standardization, typing, and source lineage.
-
-### Intermediate
-
-Business rules, classification, deduplication, and enrichment.
-
-### Marts
-
-Business-ready analytical datasets.
-
----
-
-# 20. Data Lineage
-
-Every final transaction must remain traceable to its source.
-
-Minimum lineage:
-
-```text
-transaction_id
-source_transaction_id
-source_id
-account_id
-source_file
-```
-
-Logical lineage:
-
-```text
-Raw File
-   ↓
-Staging Record
-   ↓
-Logical Transaction
-   ↓
-Expense Mart
+    BUDGET ||--o{ BUDGET_ITEM : contains
+    CATEGORY ||--o{ BUDGET_ITEM : budgets
 ```
 
 ---
 
-# 21. Data Quality Rules
+## Transaction Identity & Deduplication
 
-The following constraints apply:
-
-| Rule | Requirement |
-|---|---|
-| Transaction identity | `transaction_id` must be unique |
-| Source | Every bank transaction has a valid Source |
-| Account | Every bank transaction has a valid Account |
-| Category | Final expenses always have a valid Category |
-| Expense Type | Must reference controlled values when assigned |
-| Family Member | Must reference controlled values when assigned |
-| Financial Type | Must be `EXPENSE`, `INCOME`, or `TRANSFER` |
-| Duplicate handling | Overlapping exports must not duplicate logical transactions |
-| Lineage | Final transactions remain traceable to Raw |
-| Reprocessing | Must preserve transaction identity |
-
----
-
-# 22. Historical Data Integrity
-
-Raw financial data is immutable.
-
-Changes to:
-
-```text
-Categorization Rules
-Category Defaults
-Reference Data
-```
-
-must not silently alter historical source records.
-
-Reclassification occurs only through an explicit processing/reprocessing operation.
-
-The system therefore separates:
-
-```text
-Historical Financial Fact
-```
-
-from:
-
-```text
-Current Classification Configuration
-```
-
----
-
-# 23. Initial Physical Model
-
-The initial DuckDB implementation should remain simple.
-
-```text
-Reference
-─────────
-dim_source
-dim_account
-dim_category
-dim_expense_type
-dim_family_member
-
-Rules
-─────
-classification_rules
-category_default_expense_type
-
-Transactions
-────────────
-stg_transactions
-int_transactions
-
-Financial
-─────────
-income
-budget
-
-Marts
-─────
-mart_expenses
-mart_income
-mart_budget
-mart_monthly_financials
-```
-
-A `manual_overrides` table is **not part of the model**.
-
----
-
-# 24. Optional / Future Extensions
-
-The following are intentionally outside the current model:
-
-```text
-Transfer groups
-Account balances
-Recurring transactions
-Recurring income
-Merchant dimension
-Payment method
-Tags
-Financial goals
-Savings goals
-Investment transactions
-Multi-currency enhancements
-Historical classification versions
-```
-
-They may be introduced only when supported by a future business or functional requirement.
-
----
-
-# 25. Design Principles
+A transaction must have a stable canonical identity.
 
 The model follows these principles:
 
-1. **Keep financial domains separate.**
-2. **Keep Category and Expense Type independent.**
-3. **Use deterministic rule-based classification.**
-4. **Use `Other Expenses + Needs Review` as the fallback.**
-5. **Improve rules instead of storing transaction-specific overrides.**
-6. **Reprocess pending transactions after rule improvements.**
-7. **Preserve transaction identity across reprocessing.**
-8. **Keep Raw data immutable.**
-9. **Maintain source lineage.**
-10. **Prevent duplicate logical transactions.**
-11. **Keep Budget independent from Actual.**
-12. **Prefer a simple physical model over unnecessary normalization.**
+- Prefer the source transaction identifier when reliable.
+- Preserve the source identifier when available.
+- Use a deterministic fingerprint when no reliable source identifier exists.
+- Do not create a new transaction during reprocessing.
+- Do not allow overlapping source files to create duplicate logical transactions.
+
+The identity mechanism must support idempotent ingestion and reprocessing.
 
 ---
 
-# 26. Alignment
+## Source Traceability
 
-The documentation hierarchy is:
+Transactions must preserve enough information to trace them back to their origin.
+
+Minimum lineage information should support:
 
 ```text
-Business Requirements
-        ↓
-Functional Requirements
-        ↓
-Data Model
-        ↓
-Architecture
-        ↓
-Implementation & Tests
+Source
+Account
+Source transaction identifier
+Source file
 ```
 
-Each document has a different responsibility:
-
-| Document | Answers |
-|---|---|
-| `business_requirements.md` | Why does Fam-Finance exist? |
-| `functional_requirements.md` | What must it do? |
-| `data_model.md` | What data does it need? |
-| `architecture.md` | How is it structured technically? |
-
-The Data Model should define **data semantics and relationships**, while implementation details belong in the Architecture and code.
+The exact technical metadata may be extended during implementation.
 
 ---
+
+## Data Integrity Rules
+
+The model must enforce the following principles:
+
+### Transaction
+
+- Every transaction has a stable identity.
+- Every transaction belongs to an account.
+- Every account belongs to a source.
+- Transaction amount and date must be valid.
+- Financial type must be valid.
+
+### Classification
+
+- Categories must reference controlled Category data.
+- Expense Types must reference controlled Expense Type data.
+- Family Members must reference controlled Family Member data.
+- Classification must be deterministic.
+- A classification gap must not invalidate the transaction.
+
+### Budget
+
+- Budget Items belong to a Budget.
+- Budget Items reference valid Categories.
+- Planned amounts must be valid monetary values.
+- Budget data must remain independent from actual transactions.
+
+### Reprocessing
+
+- Reprocessing must preserve transaction identity.
+- Reprocessing must not create duplicate financial events.
+- Derived classification attributes may change when rules change.
+
+---
+
+## Reference Data
+
+The following are controlled reference datasets:
+
+```text
+Sources
+Accounts
+Categories
+Expense Types
+Family Members
+Classification Rules
+```
+
+Reference data should be version-controlled or otherwise managed as controlled configuration.
+
+Reference data must remain separate from transactional data.
+
+---
+
+## Data Ownership
+
+The logical ownership of the main data areas is:
+
+| Data | Role |
+|---|---|
+| Raw Files | Original source |
+| Source / Account | Reference data |
+| Transaction | Core financial event |
+| Category / Expense Type / Family Member | Classification reference data |
+| Classification Rule | Business configuration |
+| Budget / Budget Item | Planning data |
+| Marts | Derived analytical data |
+
+Derived datasets must not become the source of truth for transactional data.
+
+---
+
+## Model Boundaries
+
+The data model intentionally excludes:
+
+```text
+User authentication
+Application users
+Manual transaction overrides
+Machine-learning predictions
+Real-time transaction events
+External payment processing
+```
+
+These capabilities are outside the current functional scope.
+
+---
+
+## Summary
+
+The Fam-Finance data model is centered on the Transaction entity and separates:
+
+```text
+Source Data
+    ↓
+Transactions
+    ↓
+Classification
+    ↓
+Analytical Data
+```
+
+Reference and configuration data remain separate from financial events:
+
+```text
+Reference Data
+    ├── Sources
+    ├── Accounts
+    ├── Categories
+    ├── Expense Types
+    └── Family Members
+
+Configuration
+    └── Classification Rules
+
+Financial Data
+    └── Transactions
+
+Planning Data
+    └── Budgets
+
+Analytical Data
+    ├── mart_expenses
+    ├── mart_income
+    ├── mart_budget
+    └── mart_monthly_financials
+```
+
+The model is designed to support deterministic classification, idempotent processing, traceability, reprocessing, and financial analysis while keeping transactional, reference, configuration, planning, and analytical data logically separated.

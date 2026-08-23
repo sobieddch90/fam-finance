@@ -1,107 +1,95 @@
-# Fam-Finance - Business Requirements
+# Fam-Finance — Business Requirements
 
-**Version:** 1.0
-**Status:** Defined
+**Version:** 1.1  
+**Status:** Defined  
 **Last updated:** 2026-08-23
 
-## 1. Purpose
+## Purpose
 
-Fam-Finance is a personal and family finance data pipeline designed to consolidate financial transactions from different sources into a structured local database, apply deterministic business rules for transaction categorization, and provide reliable data for financial analysis and visualization.
+Fam-Finance is a personal and family finance data pipeline designed to consolidate financial transactions from different sources, apply deterministic business rules for transaction classification, and provide reliable data for financial analysis and visualization.
 
 The system must prioritize:
 
-* Data integrity.
-* Traceability from source transactions to transformed data.
-* Deterministic and reproducible categorization.
-* Separation between source data, business rules, transformations, and reporting.
-* Local-first data storage.
-* Simple maintenance and extensibility.
+- Data integrity.
+- Traceability from source transactions to analytical data.
+- Deterministic and reproducible classification.
+- Separation between financial data, business rules, and reporting.
+- Local-first data ownership.
+- Simple maintenance and extensibility.
 
 ---
 
-## 2. Scope
+## Scope
 
 The initial scope includes:
 
-* Importing financial transactions from supported source files.
-* Standardizing transaction data.
-* Storing raw and transformed data in DuckDB.
-* Applying business rules to transactions.
-* Assigning financial categories.
-* Assigning Expense Types.
-* Assigning Family Members independently from Category and Expense Type.
-* Supporting manual transaction overrides.
-* Producing curated datasets for financial reporting and dashboards.
-* Maintaining metadata required by the categorization process.
-
-The following are outside the initial scope:
-
-* Automatic machine-learning-based transaction classification.
-* PySpark/SparkSQL processing.
-* Cloud-based database infrastructure.
-* Direct modification of source bank files.
-* Real-time transaction ingestion.
+- Importing financial transactions from supported source files.
+- Standardizing transaction data.
+- Classifying financial transactions using deterministic business rules.
+- Assigning Categories.
+- Assigning Expense Types.
+- Assigning Family Members independently from Category and Expense Type.
+- Identifying Income, Expenses, and Transfers.
+- Identifying transactions that require review.
+- Reprocessing transactions after classification rules are improved.
+- Producing curated datasets for financial reporting and dashboards.
+- Maintaining the reference and configuration data required by the classification process.
+- Supporting budget and actual-vs-budget analysis.
+- Providing monthly financial metrics, including Monthly Available Funds.
 
 ---
 
-## 3. Financial Transaction Classification
+## Financial Transaction Classification
 
 Each transaction may have several independent classification attributes.
 
-### 3.1 Category
+### Category
 
-`Category` represents the financial purpose or area to which a transaction belongs.
+`Category` represents the financial purpose or area to which an expense belongs.
 
 Categories are maintained in **English** to keep the internal data model homogeneous, regardless of the language used by end users.
 
 Examples may include:
 
-* Housing
-* Utilities
-* Groceries
-* Transportation
-* Education
-* Healthcare
-* Entertainment
-* Shopping
-* Subscriptions
-* Income
+- Housing
+- Utilities
+- Groceries
+- Transportation
+- Education
+- Healthcare
+- Entertainment
+- Shopping
+- Subscriptions
 
-However, `Income` and `IGNORE` are not part of the final Category business model.
+### Expense Type
 
-The previous use of `Income` and `IGNORE` was related to Google Sheets dropdown validation rules and is no longer required by the new architecture.
+`Expense Type` represents the nature of a financial expense and is an independent classification attribute.
 
----
+Expense Type must not be structurally coupled to:
 
-### 3.2 Expense Type
+- Category.
+- Family Member.
 
-`Expense Type` represents the nature of the financial expense and is an independent classification attribute.
-
-Expense Type must **not** be structurally coupled to:
-
-* Category
-* Family Member
-
-A Category may provide a **default Expense Type**, but this is a business-rule convenience and not a database dependency.
+A Category may provide a default Expense Type as a business-rule convenience.
 
 For example:
 
 ```text
-Category → default Expense Type
+Category
+   ↓
+Default Expense Type
 ```
 
-A transaction may therefore receive an Expense Type from Category metadata unless another applicable rule or manual override specifies a different value.
+A transaction may receive an Expense Type from the applicable Category default unless a higher-priority classification rule provides another value.
 
----
-
-### 3.3 Family Member
+### Family Member
 
 `Family Member` identifies the person to whom a transaction is financially attributable.
 
 Family Member is an independent classification attribute and must not be structurally coupled to:
 
-* Category
-* Expense Type
+- Category.
+- Expense Type.
 
 A transaction may therefore have any valid combination of:
 
@@ -115,39 +103,35 @@ subject to the applicable business rules.
 
 ---
 
-## 4. Categorization Rules
+## Categorization Rules
 
 The system must support deterministic rules for automatically classifying transactions.
 
-Rules may assign or override:
+Rules may assign:
 
-* Category
-* Family Member
-* Expense Type
+- Category.
+- Expense Type.
+- Family Member.
 
 Rules must be evaluated according to a deterministic priority mechanism.
 
-The categorization process should conceptually follow:
+The categorization process conceptually follows:
 
 ```text
-Raw Transaction
-       ↓
-Standardized Transaction
-       ↓
-Categorization Rules
-       ↓
-Category / Family Member / Expense Type
-       ↓
-Manual Overrides
-       ↓
-Final Transaction Classification
+Transaction
+     ↓
+Classification Rules
+     ↓
+Category / Expense Type / Family Member
+     ↓
+Classification Status
 ```
 
-### 4.1 Category Default Expense Type
+### Category Default Expense Type
 
 Category metadata may define a default Expense Type.
 
-The default is applied when no higher-priority rule or manual override provides a different Expense Type.
+The default is used when no applicable classification rule provides a different Expense Type.
 
 Therefore:
 
@@ -157,51 +141,51 @@ Category
 Default Expense Type
 ```
 
-is a defaulting mechanism, not a hard relationship.
+is a defaulting mechanism rather than a mandatory dependency.
+
+### Rule Priority
+
+When multiple rules may apply, the system must use a deterministic priority mechanism.
+
+A higher-priority applicable rule takes precedence over a lower-priority rule.
+
+The classification process must therefore produce the same result when executed repeatedly with the same transaction data and rules.
 
 ---
 
-### 4.2 Rule Overrides
+## Classification Review
 
-Rules may explicitly override the default Expense Type supplied by the Category.
+A valid transaction may remain unclassified when no applicable rule can determine its business attributes.
 
-For example:
+Such transactions remain available for financial analysis and are identified as requiring review.
+
+The initial review state is:
 
 ```text
-Category = Transportation
-Default Expense Type = Variable
-
-Rule match
-Expense Type = Fixed
+review_status = NEEDS_REVIEW
 ```
 
-The rule-provided value takes precedence over the Category default.
-
----
-
-### 4.3 Manual Overrides
-
-Manual transaction-level overrides have the highest priority.
-
-The final classification priority is:
+The resolution process is:
 
 ```text
-Manual Override
-      ↓
-Rule Assignment
-      ↓
-Category Default
-      ↓
-Base / Null Value
+Needs Review
+     ↓
+Review transaction patterns
+     ↓
+Improve or add classification rules
+     ↓
+Reprocess
+     ↓
+Classified Transaction
 ```
 
-Manual overrides must persist independently from the automatic categorization process so that re-running the pipeline does not unintentionally remove intentional user decisions.
+The rule system is the source of truth.
 
 ---
 
-## 5. Classification Independence
+## Classification Independence
 
-The following three concepts must remain independent in the data model:
+The following concepts must remain independent:
 
 ```text
 Category
@@ -209,132 +193,190 @@ Expense Type
 Family Member
 ```
 
-Their relationship is therefore conceptual rather than a mandatory relational dependency.
+Their relationship is conceptual rather than a mandatory dependency.
 
 A Category may provide a default Expense Type, but:
 
-* Category does not determine Family Member.
-* Family Member does not determine Category.
-* Expense Type does not determine Category.
-* Expense Type does not determine Family Member.
+- Category does not determine Family Member.
+- Family Member does not determine Category.
+- Expense Type does not determine Category.
+- Expense Type does not determine Family Member.
 
-This separation allows future business rules to evolve without requiring structural changes to the underlying transaction model.
+This separation allows classification rules to evolve without requiring structural changes to the core transaction model.
 
 ---
 
-## 6. Data Processing Requirements
+## Financial Transaction Types
 
-The pipeline must preserve the distinction between:
+Transactions must be distinguishable by their financial nature.
 
-### Raw Data
-
-Original imported transaction information.
-
-Raw data should remain as close as possible to the source representation and should not contain business-rule transformations that make reconstruction of the original transaction impossible.
-
-### Standardized Data
-
-Normalized transaction data with consistent field names, data types, formats, and values.
-
-### Business-Enriched Data
-
-Transactions with business classifications and derived attributes applied.
-
-### Reporting Data
-
-Curated datasets optimized for financial analysis and dashboard consumption.
-
-The implementation may use a layered architecture such as:
+The initial financial types are:
 
 ```text
-Raw
- ↓
-Cleaned
- ↓
-Enriched
- ↓
-Gold
+EXPENSE
+INCOME
+TRANSFER
 ```
 
-The exact physical implementation of these layers belongs to the technical architecture and functional/technical requirements rather than this document.
+These types determine how transactions participate in financial analysis.
+
+| Financial Type | Expense | Income | Available Funds |
+|---|---:|---:|---:|
+| EXPENSE | Yes | No | Decreases |
+| INCOME | No | Yes | Increases |
+| TRANSFER | No | No | No effect |
+
+Transfers do not participate in income or expense totals.
 
 ---
 
-## 7. Monthly Available Funds
+## Budget Management
 
-The official business term for the amount available after considering the applicable monthly financial flows is:
+The system must support planned financial spending independently from actual transactions.
+
+Budget data must allow:
+
+- Defining planned spending for a period.
+- Assigning planned amounts to expense Categories.
+- Comparing actual spending against planned amounts.
+- Calculating budget variance.
+- Calculating remaining budget.
+
+Budget data remains independent from historical transactions.
+
+Core concepts are:
+
+```text
+Budget
+   ↓
+Budget Item
+   ↓
+Category
+```
+
+---
+
+## Monthly Financial Analysis
+
+The system must provide monthly financial analysis based on income, expenses, and budget data.
+
+The official business term for the amount available after considering applicable monthly financial flows is:
 
 **Monthly Available Funds**
 
-This terminology should be used consistently throughout the project, including:
+The calculation is:
 
-* Data model documentation.
-* Business requirements.
-* Functional requirements.
-* Transformations.
-* Metrics.
-* Dashboard definitions.
+```text
+Monthly Available Funds
+    = Income - Expenses
+```
+
+Transfers do not participate in this calculation.
+
+The system must also support:
+
+```text
+Variance
+    = Actual - Budget
+
+Remaining Budget
+    = Budget - Actual
+```
+
+The terminology **Monthly Available Funds** should be used consistently throughout the project.
 
 ---
 
-## 8. Data Integrity
+## Data Integrity & Traceability
 
 The system must ensure that:
 
-* Source transactions are not silently lost during processing.
-* Transaction identifiers are stable where possible.
-* Transformations are reproducible.
-* Business-rule application is deterministic.
-* Manual classifications are preserved.
-* Re-running the pipeline does not create unintended duplicates.
-* Changes in categorization rules can be identified and traced.
-* Final reporting data can be traced back to the originating transaction.
+- Source transactions are not silently lost during processing.
+- Transaction identifiers remain stable across reprocessing.
+- Financial transactions can be traced to their originating source.
+- Classification is deterministic.
+- Classification rules produce reproducible results.
+- Reprocessing does not create duplicate financial events.
+- Overlapping source files do not create duplicate logical transactions.
+- Changes to classification rules can be applied through reprocessing.
+- Historical transaction identity is preserved when derived classifications change.
+- Analytical results can be traced back to their originating transactions.
 
 ---
 
-## 9. Extensibility
+## Reprocessing
 
-The design must allow future additions without requiring major changes to the core transaction model.
+The system must support reprocessing of transactions when classification rules are added or modified.
+
+Reprocessing must:
+
+- Apply the current classification rules.
+- Preserve transaction identity.
+- Preserve source information.
+- Update derived classification attributes when applicable.
+- Resolve transactions previously marked as `NEEDS_REVIEW` when sufficient rules become available.
+- Avoid creating duplicate financial events.
+
+The desired behavior is:
+
+```text
+Same Transaction
+      +
+Updated Rules
+      ↓
+Updated Classification
+```
+
+---
+
+## Extensibility
+
+The business model must allow future additions without requiring major changes to the core transaction model.
 
 Potential future extensions include:
 
-* Additional financial institutions.
-* Additional transaction sources.
-* New Categories.
-* New Expense Types.
-* New Family Members.
-* Additional categorization rules.
-* Additional financial metrics.
-* Additional reporting dimensions.
-* New dashboarding tools.
+- Additional financial institutions.
+- Additional transaction sources.
+- New Categories.
+- New Expense Types.
+- New Family Members.
+- Additional classification rules.
+- Additional financial metrics.
+- Additional reporting dimensions.
+- New dashboarding tools.
 
-The classification model should therefore favor independent dimensions and metadata-driven behavior rather than hard-coded relationships.
-
----
-
-## 10. Business Requirements Summary
-
-| ID     | Requirement                                                                                                                              |
-|--------|------------------------------------------------------------------------------------------------------------------------------------------|
-| BR-001 | The system must consolidate financial transactions from supported sources.                                                               |
-| BR-002 | The system must allow Category, Expense Type, and Family Member to be assigned independently to a transaction.                           |
-| BR-003 | Category may define a default Expense Type for a transaction.                                                                            |
-| BR-004 | Categorization rules may independently assign or override Category, Expense Type, and Family Member.                                     |
-| BR-005 | Categorization rules must be evaluated according to a deterministic priority.                                                            |
-| BR-006 | Manual transaction overrides must have the highest classification priority.                                                              |
-| BR-007 | Manual transaction overrides must persist across subsequent pipeline executions.                                                         |
-| BR-008 | The system must allow new Categories, Expense Types, and Family Members to be added without modifying the fundamental transaction model. |
+The classification model should therefore favor independent dimensions and configurable business rules rather than hard-coded relationships.
 
 ---
 
-## 11. Status
+## Business Requirements Summary
+
+| ID | Requirement |
+|---|---|
+| BR-001 | The system must consolidate financial transactions from supported sources. |
+| BR-002 | The system must preserve traceability between analytical transactions and their originating sources. |
+| BR-003 | The system must identify transactions as EXPENSE, INCOME, or TRANSFER. |
+| BR-004 | The system must allow Category, Expense Type, and Family Member to be assigned independently to a transaction. |
+| BR-005 | Category may define a default Expense Type for an expense transaction. |
+| BR-006 | Classification rules may independently assign Category, Expense Type, and Family Member. |
+| BR-007 | Classification rules must be evaluated according to a deterministic priority. |
+| BR-008 | The system must identify valid transactions that cannot currently be classified as requiring review. |
+| BR-009 | The system must support reprocessing when classification rules are added or modified. |
+| BR-010 | Reprocessing must preserve transaction identity and must not create duplicate financial events. |
+| BR-011 | The system must support budget planning and actual-vs-budget analysis. |
+| BR-012 | The system must provide Monthly Available Funds as a core financial metric. |
+| BR-013 | The system must allow new Categories, Expense Types, Family Members, and classification rules to be added without modifying the fundamental transaction model. |
+
+---
+
+## Status
 
 Business requirements are considered **defined** at this stage.
 
 The next documentation artifact is:
 
 ```text
-docs/requirements/functional_requirements.md
+docs/functional_requirements.md
 ```
 
-The functional requirements will translate these business requirements into concrete system behaviors, processing rules, data flows, and acceptance criteria.
+The functional requirements translate these business requirements into concrete system behaviors, processing rules, data flows, and acceptance criteria.
