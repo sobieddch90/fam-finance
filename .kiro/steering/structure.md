@@ -1,205 +1,229 @@
-# Project Structure
+# Fam-Finance — Project Structure Steering
 
-## Repository layout
+## Repository Structure
 
-The project follows this general structure:
+The project follows this structure:
 
 ```text
 fam-finance/
-├── .kiro/
-│   └── steering/
-├── data/
-│   ├── raw/
-│   │   └── YYYY-MM/
-│   └── database/
+│
+├── .env.example
+├── .gitignore
+├── README.md
+├── pyproject.toml
+│
 ├── docs/
+│   ├── business_requirements.md
+│   ├── functional_requirements.md
+│   ├── architecture.md
+│   ├── data_model.md
+│   └── ...
+│
 ├── src/
 │   └── fam_finance/
+│       ├── __init__.py
+│       ├── ...
+│
 ├── tests/
-├── pyproject.toml
-└── README.md
+│   ├── unit/
+│   ├── integration/
+│   └── ...
+│
+├── dbt/
+│   ├── dbt_project.yml
+│   ├── models/
+│   │   ├── staging/
+│   │   ├── intermediate/
+│   │   └── marts/
+│   ├── seeds/
+│   │   └── dim_category.csv
+│   └── tests/
+│
+└── data/
+    ├── raw/
+    │   └── YYYY-MM/
+    ├── input/
+    └── database/
+        └── fam_finance.duckdb
 ```
 
-## Source code
+The exact directory structure may evolve when implementation requirements justify it, but responsibilities should remain separated.
 
-Application code belongs under:
+## Application Responsibilities
 
-`src/fam_finance/`
+### `src/fam_finance`
 
-Tests belong under:
+Python application code.
 
-`tests/`
+Responsible for:
 
-Documentation belongs under:
+- input file discovery;
+- input validation;
+- source-specific readers;
+- canonicalization required before loading;
+- DuckDB interaction;
+- writers/loaders;
+- pipeline orchestration.
 
-`docs/`
+Python should not contain the main analytical classification logic.
 
-## Raw data
+### `dbt`
 
-Raw source files belong under:
+Responsible for:
 
-`data/raw/YYYY-MM/`
+- SQL transformations;
+- data modeling;
+- classification;
+- normalization;
+- deduplication;
+- analytical marts;
+- data quality tests.
 
-The original source files must not be modified by the ingestion process.
+### `data/raw`
 
-Raw data is local runtime data and must not be committed to Git.
+Contains original source files.
 
-## Database
+Raw files should not be modified by the pipeline.
 
-The DuckDB database belongs at:
-
-`data/database/fam_finance.duckdb`
-
-The database is local runtime data and must not be committed to Git.
-
-The database file must be created by the application/runtime rather than manually committed to the repository.
-
-## Transformation layers
-
-The analytical architecture follows the dbt convention:
-
-1. staging
-2. intermediate
-3. marts
-
-These are logical transformation layers.
-
-They should be implemented as database schemas/models rather than as physical directories under `data/`.
-
-Do not create physical directories for `staging`, `intermediate`, or `marts` under `data/` unless explicitly required by the architecture.
-
-## Data directory
-
-The `data/` directory contains local runtime data.
-
-Expected structure:
+Expected organization:
 
 ```text
-data/
-├── raw/
-│   └── YYYY-MM/
-└── database/
-    └── fam_finance.duckdb
+data/raw/YYYY-MM/
 ```
 
-The project does not use `.gitkeep` files for empty data directories.
+### `data/input`
 
-The application should create required directories when necessary.
+Contains protected manually maintained inputs and configuration.
 
-## Generated files
-
-Do not commit generated or local runtime files, including:
-
-- Python bytecode
-- Python cache directories
-- pytest cache
-- Ruff cache
-- virtual environments
-- DuckDB database files
-- DuckDB temporary files
-- raw financial data
-- processed/generated data
-- temporary files
-- local environment files
-- secrets or credentials
-
-The repository `.gitignore` is the authoritative mechanism for excluding these files from Git.
-
-## Configuration
-
-Project configuration belongs in:
-
-`pyproject.toml`
-
-Do not introduce `requirements.txt`.
-
-Python dependencies must be managed through `pyproject.toml`.
-
-Environment-specific configuration belongs in environment files such as:
-
-`.env`
-
-The `.env` file must not be committed.
-
-Only `.env.example` may be committed as a template.
-
-## Package structure
-
-The Python package uses the `src` layout:
+Potential inputs include:
 
 ```text
-src/
-└── fam_finance/
-    └── __init__.py
+category_rules
+family_members
+budget
+income
+cash_transaction
 ```
 
-New application modules should be created inside `src/fam_finance/`.
+These files are local and must not be committed to Git.
 
-Avoid placing application code directly in the repository root.
+### `data/database`
 
-## Tests structure
+Contains the local DuckDB database.
 
-Tests belong under:
+The database file must not be committed to Git.
 
-`tests/`
+## Data Model Files
 
-Tests should mirror the logical responsibilities of the application where practical.
-
-For example:
+The main logical input datasets are:
 
 ```text
-tests/
-├── test_project_setup.py
-├── test_config.py
-├── test_database.py
-├── test_ingestion.py
-└── test_pipeline.py
+bank_transaction
+cash_transaction
+category_rules
+family_members
+budget
+income
+dim_category
 ```
 
-The exact test structure may evolve as the implementation grows.
+Only:
 
-## Separation of responsibilities
+```text
+dim_category
+```
 
-Keep the following responsibilities separated:
+is a dbt seed.
 
-- configuration
-- database connectivity
-- database initialization
-- source discovery
-- file reading
-- data ingestion
-- database writing
-- pipeline orchestration
-- analytical transformation
+## Data Layers
 
-Do not place unrelated responsibilities into a single module when doing so makes the code harder to test or maintain.
+The implemented analytical layers are:
 
-## Architecture boundaries
+```text
+Input
+    ↓
+Staging
+    ↓
+Intermediate
+    ↓
+Marts
+```
 
-Python is responsible for application logic such as:
+Conceptually:
 
-- configuration
-- source discovery
-- file ingestion
-- file reading
-- database interaction
-- pipeline orchestration
+```text
+Raw / Input → Bronze
+Staging     → Bronze
+Intermediate → Silver
+Marts        → Gold
+```
 
-dbt is responsible for analytical transformations once dbt is configured:
+The dbt terminology is authoritative for implementation.
 
-- staging models
-- intermediate models
-- marts
-- analytical data tests
+## Staging
 
-Do not duplicate transformation logic between Python and dbt without an explicit architectural reason.
+Staging models standardize source-specific data.
 
-## Documentation
+Examples:
 
-Existing documentation under `docs/` is authoritative for project requirements and architecture.
+```text
+stg_bbva_transactions
+stg_revolut_transactions
+stg_cash_transactions
+stg_budget
+stg_income
+```
 
-Before making changes that affect architecture or data modeling, review the relevant documentation.
+Model names may evolve if required by implementation.
 
-Do not silently modify architectural decisions through implementation changes.
+Staging must remain focused on source standardization.
 
-If implementation reveals a conflict with the documented architecture, raise the conflict and propose a change before proceeding.
+## Intermediate
+
+Intermediate models contain reusable business logic.
+
+Expected responsibilities include:
+
+- transaction identity;
+- deduplication;
+- amount normalization;
+- normalized description;
+- classification;
+- beneficiary assignment;
+- review status.
+
+## Marts
+
+Expected analytical marts:
+
+```text
+mart_expenses
+mart_income
+mart_budget
+mart_monthly_financials
+```
+
+Marts must be business-ready and suitable for Tableau consumption.
+
+## Configuration and Reference Data
+
+`dim_category` is version-controlled reference data.
+
+`category_rules` is protected dynamic configuration.
+
+`family_members` is protected personal reference data.
+
+Do not move personal configuration into Git merely for convenience.
+
+## Naming
+
+Use:
+
+- `snake_case` for Python;
+- `snake_case` for database fields;
+- `stg_` for staging models;
+- `int_` for intermediate models;
+- `mart_` for marts;
+- `dim_` for dimensions/reference models.
+
+Use descriptive names and avoid unexplained abbreviations.

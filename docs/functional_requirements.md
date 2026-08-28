@@ -1,519 +1,401 @@
 # Fam-Finance — Functional Requirements
 
-**Version:** 1.1  
-**Status:** Defined  
-**Last updated:** 2026-08-23
+## 1. Purpose
 
-## Purpose
+This document defines the functional behavior required by Fam-Finance.
 
-This document defines the functional behavior required for Fam-Finance.
-
-It translates the business requirements into concrete system behaviors covering:
-
-- Financial source ingestion.
-- Transaction standardization.
-- Transaction identity and deduplication.
-- Financial classification.
-- Classification rules.
-- Classification review and reprocessing.
-- Budget management.
-- Monthly financial analysis.
-- Data quality and traceability.
-
----
-
-## Source Ingestion
-
-The system must support the ingestion of financial transactions from supported source files.
-
-For each source file, the system must:
-
-- Identify the source.
-- Identify the relevant financial account where applicable.
-- Preserve the original source file.
-- Read the source records.
-- Validate the expected source structure.
-- Make the source data available for downstream processing.
-- Preserve sufficient metadata to trace transactions back to the source file.
-
-A source file must be processed without modifying its original financial content.
-
----
-
-## Transaction Standardization
-
-The system must transform source-specific transaction structures into a common transaction structure.
-
-Standardization must include, where applicable:
-
-- Consistent field names.
-- Consistent data types.
-- Transaction date normalization.
-- Amount normalization.
-- Currency normalization.
-- Source identification.
-- Account identification.
-- Transaction description normalization.
-- Source transaction identifier preservation.
-
-The standardized structure must provide the fields required by downstream classification and analytical processes.
-
----
-
-## Transaction Identity
-
-Each transaction must have a stable internal transaction identifier.
-
-The system must:
-
-- Preserve a reliable source transaction identifier when available.
-- Generate a deterministic transaction identifier when a reliable source identifier is unavailable.
-- Preserve the transaction identifier across reprocessing.
-- Use the identifier to prevent duplicate logical transactions.
-
-Transaction identity must not depend on derived classification attributes.
-
----
-
-## Deduplication
-
-The system must detect duplicate logical transactions originating from repeated or overlapping source files.
-
-Deduplication must:
-
-- Identify previously processed transactions.
-- Prevent duplicate logical transactions from entering the analytical dataset.
-- Preserve the original transaction identity.
-- Support overlapping source exports.
-- Produce deterministic results when the same source data is processed repeatedly.
-
-Where no reliable source identifier exists, the system must use a deterministic transaction fingerprint based on appropriate source attributes.
-
----
-
-## Financial Transaction Types
-
-The system must classify transactions by financial type.
-
-The supported financial types are:
+The system must implement the following logical flow:
 
 ```text
-EXPENSE
-INCOME
-TRANSFER
-```
-
-The classification must determine how each transaction participates in financial calculations.
-
-| Financial Type | Expense Calculations | Income Calculations | Available Funds |
-|---|---:|---:|---:|
-| EXPENSE | Included | Excluded | Decreases |
-| INCOME | Excluded | Included | Increases |
-| TRANSFER | Excluded | Excluded | No effect |
-
----
-
-## Transaction Classification
-
-The system must support deterministic classification of financial transactions.
-
-The classification process must be capable of assigning:
-
-- Category.
-- Expense Type.
-- Family Member.
-
-Classification must produce the same result when the same transaction data is processed using the same classification rules.
-
-The conceptual flow is:
-
-```text
-Transaction
-     ↓
-Classification Rules
-     ↓
-Category
-Expense Type
-Family Member
-     ↓
-Classification Status
+Input Files
+    ↓
+Python
+    ↓
+DuckDB
+    ↓
+dbt Core
+    ├── Staging
+    ├── Intermediate
+    └── Marts
+    ↓
+Tableau
+    ↓
+Dashboards
 ```
 
 ---
 
-## Category Classification
+## 2. Input Management
 
-The system must assign a Category to applicable expense transactions according to the active classification rules.
+### 2.1 Bank Transactions
 
-Category values must be managed as controlled reference data.
+The system must ingest transactions from supported financial institutions.
 
-The system must support adding new Categories without modifying the transaction structure.
+Initial sources:
+
+- BBVA;
+- Revolut.
+
+The system must support heterogeneous source formats, including XLSX and CSV files.
+
+Source-specific parsing must be handled during ingestion while downstream analytical models use a common structure.
+
+### 2.2 Cash Transactions
+
+The system must support manually registered cash expenses.
+
+Cash management is intentionally limited to relevant expenses.
+
+The system does not need to track:
+
+- cash withdrawals;
+- cash balances;
+- physical cash;
+- withdrawal reconciliation.
+
+### 2.3 Other Inputs
+
+The system must support protected local inputs for:
+
+- category rules;
+- family members;
+- budget;
+- income.
+
+The category taxonomy is maintained separately as the `dim_category` dbt seed.
 
 ---
 
-## Expense Type Classification
+## 3. Transaction Standardization
 
-The system must assign an Expense Type to applicable expense transactions.
+All bank and cash transactions must eventually conform to a common analytical structure.
 
-Expense Type classification must support:
+The canonical transaction data must support:
 
-- Category-based default values.
-- Rule-based assignments.
-- Deterministic rule priority.
+- transaction date;
+- original description;
+- normalized description;
+- amount;
+- account/source;
+- transaction identity;
+- category;
+- beneficiary;
+- review status.
 
-When no higher-priority rule assigns an Expense Type, the applicable Category default may be used.
+Source information must remain available for traceability.
 
-The conceptual priority is:
+Amounts and dates must be standardized before analytical aggregation.
+
+---
+
+## 4. Transaction Identity and Deduplication
+
+The system must generate a deterministic transaction identity when a reliable source identifier is unavailable.
+
+A transaction fingerprint may use attributes such as:
+
+- date;
+- description;
+- amount;
+- account/source.
+
+Duplicate transactions must be identified before they reach the final expense marts.
+
+Deduplication must be deterministic and reproducible.
+
+---
+
+## 5. Description Normalization and Classification
+
+### 5.1 Normalized Description
+
+The system must generate a `normalized_description` before applying the final classification.
+
+Normalization must be configurable through protected rules.
+
+Example:
 
 ```text
-Classification Rule
-       ↓
-Category Default
-       ↓
-Base / Null Value
+MERCADONA GIRONA
+MERCADONA BARCELONA
 ```
 
----
-
-## Family Member Classification
-
-The system must allow a transaction to be assigned to a Family Member independently of Category and Expense Type.
-
-Family Member values must be managed as controlled reference data.
-
-Classification rules must be able to assign Family Member without requiring a specific Category or Expense Type.
-
----
-
-## Classification Rules
-
-The system must support configurable rules for transaction classification.
-
-Rules may evaluate transaction attributes such as:
-
-- Description.
-- Normalized description.
-- Amount.
-- Source.
-- Account.
-- Financial type.
-- Other supported transaction attributes.
-
-Rules may assign:
-
-- Category.
-- Expense Type.
-- Family Member.
-
-Each rule must have a deterministic priority.
-
-When multiple rules apply to the same classification attribute, the highest-priority applicable rule must determine the result.
-
----
-
-## Rule Configuration
-
-Classification rules must be maintained separately from transaction records.
-
-The rule configuration must support:
-
-- Rule identification.
-- Rule priority.
-- Rule conditions.
-- Classification values.
-- Rule activation.
-- Rule maintenance.
-
-Rules must be configurable without modifying the fundamental transaction structure.
-
----
-
-## Classification Status
-
-The system must maintain a classification status for transactions.
-
-A transaction that has sufficient information to be classified must be identified as classified.
-
-A valid transaction for which the required classification cannot currently be determined must be identified as:
+can be normalized to:
 
 ```text
-NEEDS_REVIEW
+Mercadona
 ```
 
-A transaction marked as `NEEDS_REVIEW` must remain available for financial analysis.
+No separate normalized-description dimension is required.
 
----
+### 5.2 Unified Rules
 
-## Classification Review
+Classification is managed through a protected `category_rules` structure.
 
-The system must support identifying transactions that require classification review.
+The same rule framework can support:
 
-The review process must allow patterns in unclassified transactions to be identified so that appropriate classification rules can be created or improved.
+- description normalization;
+- category assignment;
+- beneficiary assignment;
+- transaction-specific exceptions.
 
-The functional flow is:
+Rules may contain conditions based on:
+
+- date;
+- description;
+- normalized description;
+- amount;
+- account;
+- source.
+
+### 5.3 Rule Priority
+
+The system must support deterministic precedence.
+
+The expected order is:
 
 ```text
-Needs Review
-     ↓
-Review Transaction
-     ↓
-Create / Improve Rule
-     ↓
-Reprocess
-     ↓
-Updated Classification
+Specific transaction rule
+        ↓
+Specific merchant / contextual rule
+        ↓
+General merchant rule
+        ↓
+Default classification
 ```
 
----
+This allows a merchant such as Amazon to have a general rule while individual transactions can override it.
 
-## Reprocessing
+### 5.4 Default Classification
 
-The system must support reprocessing transactions using the current classification rules.
+If no rule matches:
 
-Reprocessing must:
+```text
+Category = Miscellaneous
+Beneficiary = Family
+Review Status = Needs Review
+```
 
-- Preserve transaction identity.
-- Preserve source information.
-- Re-evaluate applicable classification rules.
-- Update derived classification attributes.
-- Update classification status.
-- Resolve eligible `NEEDS_REVIEW` transactions.
-- Avoid creating duplicate transactions.
-
-The result of reprocessing must replace the previous derived classification for the same transaction rather than creating a new financial event.
+The transaction must remain available for later review.
 
 ---
 
-## Reprocessing Determinism
+## 6. Category and Analytical Attributes
 
-Reprocessing the same transaction with the same rule configuration must produce the same classification result.
+The `dim_category` seed is the source of truth for category metadata.
+
+Each category should provide:
+
+- category;
+- category group;
+- expense type;
+- need/want;
+- active status.
+
+Transactions should reference the category rather than independently storing these attributes as separate classifications.
+
+This prevents inconsistencies such as a category being simultaneously classified as Fixed and Variable.
+
+---
+
+## 7. Beneficiary
+
+Beneficiary is an optional analytical dimension.
+
+Supported values may include:
+
+- Family;
+- individual adults;
+- individual children.
+
+The beneficiary is independent from category.
 
 For example:
 
 ```text
-Transaction A
-      +
-Rules Version X
-      ↓
-Classification Result X
+Category = Shopping
+Beneficiary = Child 1
 ```
 
-Repeated execution with the same inputs must produce the same result.
-
-Changes in classification rules may produce a different derived classification while preserving the transaction identity.
-
----
-
-## Reference Data
-
-The system must maintain controlled reference data for business classification.
-
-Reference data must include, where applicable:
+When no specific beneficiary is identified:
 
 ```text
-Categories
-Expense Types
-Family Members
-Financial Types
-Accounts
-Sources
+Beneficiary = Family
 ```
 
-Reference values must be managed independently from individual transaction records.
-
-The system must support adding or modifying reference values without changing the fundamental transaction structure.
+Beneficiary assignment must be rule-driven rather than requiring a separate classification engine.
 
 ---
 
-## Budget Management
+## 8. Mixed Purchases
 
-The system must support budget planning by financial period.
+The system must recognize that a single payment may contain multiple conceptual purchases.
 
-Budget data must allow:
+Examples include:
 
-- Defining a budget period.
-- Defining a planned amount.
-- Associating planned amounts with an expense Category.
-- Retrieving budget values for financial analysis.
+- multiple family members' clothing in one payment;
+- school-related and personal purchases in one retailer transaction;
+- several different Amazon purchases represented by a single bank transaction.
 
-Budget data must remain independent from transaction history.
+The default classification model operates at transaction level.
+
+Where the source provides insufficient detail to split the payment, the transaction should be assigned according to the most appropriate classification rule rather than creating artificial transaction splits.
+
+Specific rules may use date, amount, and description to identify exceptional cases.
+
+Manual transaction splitting is not part of the initial scope unless future requirements demonstrate that it provides sufficient value.
 
 ---
 
-## Budget vs Actual
+## 9. Budget
 
-The system must compare actual expenses against the corresponding budget.
+Budget information must be maintained as protected input data.
 
-The system must support calculating:
+The system must support:
+
+- budget by period;
+- budget by category;
+- budget by category group.
+
+Analytical outputs must allow comparison between:
 
 ```text
-Actual
 Budget
+Actual
 Variance
-Remaining Budget
 ```
 
-The calculation must be based on classified expense transactions and applicable budget records.
+---
 
-Core calculations are:
+## 10. Income
+
+Income must be maintained separately from expense transactions.
+
+The system must support:
+
+- income input;
+- income transformation;
+- income analysis.
+
+Income must not be represented as an expense category.
+
+---
+
+## 11. Financial Goals
+
+The system must support monthly tracking of:
+
+- Savings;
+- Investments;
+- Short-Term Goals.
+
+These represent financial allocations rather than ordinary consumption.
+
+Their category metadata is:
 
 ```text
-Variance
-    = Actual - Budget
-
-Remaining Budget
-    = Budget - Actual
+Expense Type = Savings
+Need / Want = Financial Goal
 ```
 
 ---
 
-## Monthly Financial Analysis
+## 12. Non-Expense Movements
 
-The system must provide monthly financial metrics based on financial transactions and budget information.
+The system must distinguish expenses from non-expense financial movements.
 
-At minimum, the monthly analytical dataset must support:
+Examples:
 
-- Total Income.
-- Total Expenses.
-- Monthly Available Funds.
-- Budget.
-- Actual Spending.
-- Budget Variance.
-- Remaining Budget.
+- transfers between accounts;
+- debt principal repayment;
+- internal movements.
 
-Monthly Available Funds must be calculated as:
+These must not automatically appear in expense marts.
+
+The system is not intended to provide a complete accounting or cash-flow system.
+
+---
+
+## 13. dbt Models
+
+### 13.1 Staging
+
+Staging models must:
+
+- standardize source structures;
+- rename fields;
+- normalize data types;
+- preserve source traceability.
+
+Complex business logic should not be implemented here.
+
+### 13.2 Intermediate
+
+Intermediate models must implement reusable business logic, including:
+
+- transaction identity;
+- deduplication;
+- amount normalization;
+- description normalization;
+- classification;
+- beneficiary assignment;
+- review status.
+
+### 13.3 Marts
+
+Marts must provide business-ready analytical datasets.
+
+Expected marts:
 
 ```text
-Monthly Available Funds
-    = Income - Expenses
+mart_expenses
+mart_income
+mart_budget
+mart_monthly_financials
 ```
 
-Transfers must not affect Monthly Available Funds.
+---
+
+## 14. Tableau
+
+Tableau should consume curated marts rather than raw or intermediate data.
+
+The resulting datasets must support:
+
+- expense analysis;
+- budget versus actual;
+- fixed versus variable;
+- Need versus Want;
+- financial goals;
+- beneficiary analysis;
+- trends;
+- review monitoring.
+
+Business logic should remain primarily in dbt rather than being recreated in Tableau.
 
 ---
 
-## Transaction Traceability
+## 15. Functional Acceptance Criteria
 
-The system must maintain transaction-level traceability throughout processing.
+The implementation is functionally complete when the system can:
 
-A processed transaction must be traceable to its source through appropriate identifiers and metadata.
-
-Traceability must support identifying:
-
-```text
-Source
-Account
-Source File
-Source Transaction
-Internal Transaction
-```
-
-Derived classification attributes must not break source traceability.
-
----
-
-## Data Quality
-
-The system must validate important data quality conditions throughout processing.
-
-At minimum, validation must cover:
-
-- Required transaction fields.
-- Valid transaction dates.
-- Valid amounts.
-- Valid financial types.
-- Valid reference values.
-- Transaction identity.
-- Duplicate transactions.
-- Classification rule consistency.
-- Referential integrity where applicable.
-
-Invalid data must be identified without silently producing incorrect analytical results.
-
----
-
-## Pipeline Idempotency
-
-Repeated execution with the same source data and configuration must not create unintended duplicates.
-
-The system must satisfy:
-
-```text
-Same Input
-+
-Same Configuration
-        ↓
-Same Result
-```
-
-Idempotency must apply to both transaction ingestion and downstream processing.
-
----
-
-## Error Handling
-
-The system must distinguish between invalid financial data and transactions that simply require classification.
-
-A valid but unclassified transaction must result in:
-
-```text
-NEEDS_REVIEW
-```
-
-rather than a pipeline failure.
-
-Technical or structural processing errors must be surfaced as processing errors and must not be silently ignored.
-
----
-
-## Analytical Data
-
-The system must provide business-ready datasets for financial analysis.
-
-Analytical datasets must support:
-
-- Expense analysis.
-- Income analysis.
-- Budget analysis.
-- Monthly financial analysis.
-- Classification analysis.
-- Review of transactions requiring classification.
-
-Analytical data must preserve the relationship between financial transactions and their derived business attributes.
-
----
-
-## Functional Requirements Summary
-
-| ID | Requirement |
-|---|---|
-| FR-001 | The system must ingest financial transactions from supported source files. |
-| FR-002 | The system must preserve source file information required for transaction traceability. |
-| FR-003 | The system must standardize source transactions into a common transaction structure. |
-| FR-004 | The system must assign a stable internal identifier to each logical transaction. |
-| FR-005 | The system must detect and prevent duplicate logical transactions. |
-| FR-006 | The system must classify transactions as EXPENSE, INCOME, or TRANSFER. |
-| FR-007 | The system must support independent classification of Category, Expense Type, and Family Member. |
-| FR-008 | The system must support configurable classification rules. |
-| FR-009 | The system must evaluate classification rules according to deterministic priority. |
-| FR-010 | The system must support Category-based default Expense Types. |
-| FR-011 | The system must identify valid transactions requiring classification review. |
-| FR-012 | The system must support reprocessing using the current classification rules. |
-| FR-013 | Reprocessing must preserve transaction identity and source traceability. |
-| FR-014 | Reprocessing must not create duplicate financial transactions. |
-| FR-015 | The system must maintain controlled reference data for classification and financial processing. |
-| FR-016 | The system must support budget planning by financial period and Category. |
-| FR-017 | The system must calculate actual spending, budget variance, and remaining budget. |
-| FR-018 | The system must calculate Monthly Available Funds from Income and Expenses. |
-| FR-019 | Transfers must be excluded from income, expense, and Monthly Available Funds calculations. |
-| FR-020 | The system must validate key data quality and integrity conditions. |
-| FR-021 | The system must produce deterministic results when processing the same inputs and configuration. |
-| FR-022 | The system must provide analytical datasets suitable for financial reporting and visualization. |
-
----
-
-## Status
-
-Functional requirements are considered **defined** at this stage.
-
-The functional requirements establish the expected behavior of the system independently of the specific implementation technologies.
+1. Ingest supported bank files.
+2. Register relevant cash expenses.
+3. Load protected configuration inputs.
+4. Standardize transactions into a common structure.
+5. Generate transaction identity.
+6. Deduplicate transactions.
+7. Normalize descriptions.
+8. Apply unified deterministic rules.
+9. Support specific transaction-level exceptions.
+10. Assign categories.
+11. Assign beneficiaries when applicable.
+12. Default unassigned beneficiaries to Family.
+13. Mark unclassified transactions for review.
+14. Load and compare budgets against actual spending.
+15. Maintain income separately.
+16. Track savings, investments, and short-term goals.
+17. Exclude non-expense financial movements.
+18. Produce business-ready marts.
+19. Provide Tableau-compatible analytical datasets.
+20. Keep protected personal data outside Git.

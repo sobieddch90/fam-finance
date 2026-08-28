@@ -1,382 +1,291 @@
 # Fam-Finance — Business Requirements
 
-**Version:** 1.1  
-**Status:** Defined  
-**Last updated:** 2026-08-23
+## 1. Purpose
 
-## Purpose
+Fam-Finance is a local personal and family finance analytics project designed to consolidate financial information, classify household expenses, monitor spending against budget, and provide actionable financial insights through Tableau.
 
-Fam-Finance is a personal and family finance data pipeline designed to consolidate financial transactions from different sources, apply deterministic business rules for transaction classification, and provide reliable data for financial analysis and visualization.
+The project is intended for personal and family financial control rather than accounting, tax reporting, or full cash-flow management.
 
-The system must prioritize:
+The primary objective is to answer questions such as:
 
-- Data integrity.
-- Traceability from source transactions to analytical data.
-- Deterministic and reproducible classification.
-- Separation between financial data, business rules, and reporting.
-- Local-first data ownership.
-- Simple maintenance and extensibility.
-
----
-
-## Scope
-
-The initial scope includes:
-
-- Importing financial transactions from supported source files.
-- Standardizing transaction data.
-- Classifying financial transactions using deterministic business rules.
-- Assigning Categories.
-- Assigning Expense Types.
-- Assigning Family Members independently from Category and Expense Type.
-- Identifying Income, Expenses, and Transfers.
-- Identifying transactions that require review.
-- Reprocessing transactions after classification rules are improved.
-- Producing curated datasets for financial reporting and dashboards.
-- Maintaining the reference and configuration data required by the classification process.
-- Supporting budget and actual-vs-budget analysis.
-- Providing monthly financial metrics, including Monthly Available Funds.
+- How much are we spending?
+- Where are we spending it?
+- Are we within our monthly budget?
+- Which expenses are fixed or variable?
+- Which expenses are Needs versus Wants?
+- How much are we allocating to savings, investments, and short-term goals?
+- How much are we spending on each family member?
+- Which transactions still require review?
 
 ---
 
-## Financial Transaction Classification
+## 2. Business Scope
 
-Each transaction may have several independent classification attributes.
+The system must consolidate financial information from multiple sources, including bank accounts and manually registered cash expenses.
 
-### Category
+The solution must support:
 
-`Category` represents the financial purpose or area to which an expense belongs.
+- BBVA transactions;
+- Revolut transactions;
+- manually registered cash expenses;
+- income;
+- monthly budgets;
+- financial goal contributions;
+- expense categorization;
+- beneficiary assignment.
 
-Categories are maintained in **English** to keep the internal data model homogeneous, regardless of the language used by end users.
+The system must provide a consistent analytical view regardless of the original source format.
 
-Examples may include:
+---
 
-- Housing
-- Utilities
-- Groceries
-- Transportation
-- Education
-- Healthcare
-- Entertainment
-- Shopping
-- Subscriptions
+## 3. Expense Classification
 
-### Expense Type
+Expenses must be classified using a controlled category taxonomy.
 
-`Expense Type` represents the nature of a financial expense and is an independent classification attribute.
+Categories must be meaningful from a budgeting and analytical perspective and should avoid unnecessary fragmentation.
 
-Expense Type must not be structurally coupled to:
+Each category belongs to a broader category group and has additional analytical attributes such as:
 
-- Category.
-- Family Member.
+- Expense Type;
+- Need / Want;
+- active status.
 
-A Category may provide a default Expense Type as a business-rule convenience.
+The category taxonomy must remain relatively stable and should not be modified merely to accommodate individual transactions.
+
+---
+
+## 4. Category Structure
+
+The expense taxonomy should cover the main areas of household spending, including:
+
+- Housing;
+- Food;
+- Household & Utilities;
+- Family & Children;
+- Health;
+- Transportation;
+- Lifestyle & Entertainment;
+- Shopping;
+- Travel;
+- Other Expenses;
+- Financial Goals.
+
+Specific categories include, where relevant:
+
+- Rent;
+- Groceries;
+- Utilities & Connectivity;
+- Education;
+- Childcare;
+- Children Activities;
+- Health Insurance;
+- Healthcare & Medicine;
+- Car Fixed Costs;
+- Fuel;
+- Car Maintenance;
+- Public & Other Transport;
+- Subscriptions;
+- Entertainment;
+- Shopping;
+- Travel;
+- Gifts;
+- Administrative & Procedures;
+- Miscellaneous;
+- Savings;
+- Investments;
+- Short-Term Goals.
+
+The taxonomy may evolve as real spending patterns become clearer.
+
+---
+
+## 5. Family and Beneficiary Analysis
+
+The system should support identifying who benefits from an expense when this information is useful.
+
+Beneficiary is independent from category.
 
 For example:
 
 ```text
-Category
-   ↓
-Default Expense Type
+Category: Shopping
+Beneficiary: Child 1
 ```
 
-A transaction may receive an Expense Type from the applicable Category default unless a higher-priority classification rule provides another value.
-
-### Family Member
-
-`Family Member` identifies the person to whom a transaction is financially attributable.
-
-Family Member is an independent classification attribute and must not be structurally coupled to:
-
-- Category.
-- Expense Type.
-
-A transaction may therefore have any valid combination of:
+or:
 
 ```text
-Category
-Expense Type
-Family Member
+Category: Shopping
+Beneficiary: Family
 ```
 
-subject to the applicable business rules.
+Beneficiary classification is optional and should not make the system unnecessarily complex.
+
+When a transaction cannot reasonably be assigned to an individual, the default beneficiary is `Family`.
+
+This enables analysis such as:
+
+- spending for the family;
+- spending for each child;
+- personal spending by each adult.
 
 ---
 
-## Categorization Rules
+## 6. Classification Strategy
 
-The system must support deterministic rules for automatically classifying transactions.
+Transaction classification must be deterministic and explainable.
 
-Rules may assign:
+The system must support both:
 
-- Category.
-- Expense Type.
-- Family Member.
+- general recurring rules;
+- specific transaction-level rules.
 
-Rules must be evaluated according to a deterministic priority mechanism.
+This is important for merchants such as Amazon, Decathlon, or other retailers where the same merchant can represent different categories or beneficiaries.
 
-The categorization process conceptually follows:
+Specific rules may use combinations of:
 
-```text
-Transaction
-     ↓
-Classification Rules
-     ↓
-Category / Expense Type / Family Member
-     ↓
-Classification Status
-```
+- date;
+- description;
+- normalized description;
+- amount;
+- account;
+- source.
 
-### Category Default Expense Type
-
-Category metadata may define a default Expense Type.
-
-The default is used when no applicable classification rule provides a different Expense Type.
-
-Therefore:
-
-```text
-Category
-   ↓
-Default Expense Type
-```
-
-is a defaulting mechanism rather than a mandatory dependency.
-
-### Rule Priority
-
-When multiple rules may apply, the system must use a deterministic priority mechanism.
-
-A higher-priority applicable rule takes precedence over a lower-priority rule.
-
-The classification process must therefore produce the same result when executed repeatedly with the same transaction data and rules.
+More specific rules must take precedence over general rules.
 
 ---
 
-## Classification Review
+## 7. Description Normalization
 
-A valid transaction may remain unclassified when no applicable rule can determine its business attributes.
+Bank descriptions may contain location, terminal, country, or other variations.
 
-Such transactions remain available for financial analysis and are identified as requiring review.
+The system must support a normalized description so that different representations of the same merchant can be grouped when appropriate.
 
-The initial review state is:
-
-```text
-review_status = NEEDS_REVIEW
-```
-
-The resolution process is:
+For example:
 
 ```text
-Needs Review
-     ↓
-Review transaction patterns
-     ↓
-Improve or add classification rules
-     ↓
-Reprocess
-     ↓
-Classified Transaction
+MERCADONA GIRONA
+MERCADONA BARCELONA
+MERCADONA ES
 ```
 
-The rule system is the source of truth.
+may become:
+
+```text
+Mercadona
+```
+
+Description normalization and classification rules are managed through the same protected rule structure.
+
+A separate merchant or normalized-description master table is not required.
 
 ---
 
-## Classification Independence
+## 8. Budget and Financial Goals
 
-The following concepts must remain independent:
+The primary financial control mechanism is budget versus actual spending.
+
+The system must support comparison by:
+
+- month;
+- category;
+- category group.
+
+Savings, investments, and short-term goals are represented as monthly financial allocations.
+
+They remain visible in the financial analysis because the objective is to monitor how much is contributed to them each month.
+
+They are not treated as ordinary consumption expenses.
+
+---
+
+## 9. Need / Want and Expense Type
+
+Each category must provide attributes that allow spending to be analyzed by:
+
+- Fixed versus Variable;
+- Need versus Want.
+
+Financial goal contributions use:
 
 ```text
-Category
-Expense Type
-Family Member
+Expense Type = Savings
+Need / Want = Financial Goal
 ```
 
-Their relationship is conceptual rather than a mandatory dependency.
-
-A Category may provide a default Expense Type, but:
-
-- Category does not determine Family Member.
-- Family Member does not determine Category.
-- Expense Type does not determine Category.
-- Expense Type does not determine Family Member.
-
-This separation allows classification rules to evolve without requiring structural changes to the core transaction model.
+These attributes should be derived from the category definition rather than independently classified for every transaction.
 
 ---
 
-## Financial Transaction Types
+## 10. Non-Expense Financial Movements
 
-Transactions must be distinguishable by their financial nature.
+Fam-Finance is focused on expenses and financial allocations, not complete cash-flow management.
 
-The initial financial types are:
+Transactions that do not represent household spending should not automatically enter expense analysis.
+
+Examples include:
+
+- transfers between own accounts;
+- internal movements;
+- debt principal repayments.
+
+Debt repayment is therefore not treated as an expense category.
+
+---
+
+## 11. Review and Data Quality
+
+The system must not silently discard transactions that cannot be classified.
+
+Unclassified transactions should receive a default classification and a review status.
+
+The default should be:
 
 ```text
-EXPENSE
-INCOME
-TRANSFER
+Category = Miscellaneous
+Beneficiary = Family
+Review Status = Needs Review
 ```
 
-These types determine how transactions participate in financial analysis.
-
-| Financial Type | Expense | Income | Available Funds |
-|---|---:|---:|---:|
-| EXPENSE | Yes | No | Decreases |
-| INCOME | No | Yes | Increases |
-| TRANSFER | No | No | No effect |
-
-Transfers do not participate in income or expense totals.
+This allows the system to remain operational while progressively improving classification rules.
 
 ---
 
-## Budget Management
+## 12. Privacy and Data Ownership
 
-The system must support planned financial spending independently from actual transactions.
+Personal financial data must remain local.
 
-Budget data must allow:
+The following information is considered protected:
 
-- Defining planned spending for a period.
-- Assigning planned amounts to expense Categories.
-- Comparing actual spending against planned amounts.
-- Calculating budget variance.
-- Calculating remaining budget.
+- raw bank files;
+- cash transactions;
+- category rules;
+- family members;
+- budget;
+- income;
+- DuckDB database.
 
-Budget data remains independent from historical transactions.
+These must not be committed to Git.
 
-Core concepts are:
-
-```text
-Budget
-   ↓
-Budget Item
-   ↓
-Category
-```
+The category taxonomy itself is considered project reference data and may be version controlled through a dbt seed.
 
 ---
 
-## Monthly Financial Analysis
+## 13. Analytical Outputs
 
-The system must provide monthly financial analysis based on income, expenses, and budget data.
+The system must provide business-ready datasets that support Tableau dashboards.
 
-The official business term for the amount available after considering applicable monthly financial flows is:
+The analytical solution should support:
 
-**Monthly Available Funds**
+- monthly expense monitoring;
+- budget versus actual;
+- category and group analysis;
+- fixed versus variable analysis;
+- Need versus Want analysis;
+- savings and investment contributions;
+- short-term goal contributions;
+- beneficiary analysis;
+- spending trends;
+- transaction review.
 
-The calculation is:
-
-```text
-Monthly Available Funds
-    = Income - Expenses
-```
-
-Transfers do not participate in this calculation.
-
-The system must also support:
-
-```text
-Variance
-    = Actual - Budget
-
-Remaining Budget
-    = Budget - Actual
-```
-
-The terminology **Monthly Available Funds** should be used consistently throughout the project.
-
----
-
-## Data Integrity & Traceability
-
-The system must ensure that:
-
-- Source transactions are not silently lost during processing.
-- Transaction identifiers remain stable across reprocessing.
-- Financial transactions can be traced to their originating source.
-- Classification is deterministic.
-- Classification rules produce reproducible results.
-- Reprocessing does not create duplicate financial events.
-- Overlapping source files do not create duplicate logical transactions.
-- Changes to classification rules can be applied through reprocessing.
-- Historical transaction identity is preserved when derived classifications change.
-- Analytical results can be traced back to their originating transactions.
-
----
-
-## Reprocessing
-
-The system must support reprocessing of transactions when classification rules are added or modified.
-
-Reprocessing must:
-
-- Apply the current classification rules.
-- Preserve transaction identity.
-- Preserve source information.
-- Update derived classification attributes when applicable.
-- Resolve transactions previously marked as `NEEDS_REVIEW` when sufficient rules become available.
-- Avoid creating duplicate financial events.
-
-The desired behavior is:
-
-```text
-Same Transaction
-      +
-Updated Rules
-      ↓
-Updated Classification
-```
-
----
-
-## Extensibility
-
-The business model must allow future additions without requiring major changes to the core transaction model.
-
-Potential future extensions include:
-
-- Additional financial institutions.
-- Additional transaction sources.
-- New Categories.
-- New Expense Types.
-- New Family Members.
-- Additional classification rules.
-- Additional financial metrics.
-- Additional reporting dimensions.
-- New dashboarding tools.
-
-The classification model should therefore favor independent dimensions and configurable business rules rather than hard-coded relationships.
-
----
-
-## Business Requirements Summary
-
-| ID | Requirement |
-|---|---|
-| BR-001 | The system must consolidate financial transactions from supported sources. |
-| BR-002 | The system must preserve traceability between analytical transactions and their originating sources. |
-| BR-003 | The system must identify transactions as EXPENSE, INCOME, or TRANSFER. |
-| BR-004 | The system must allow Category, Expense Type, and Family Member to be assigned independently to a transaction. |
-| BR-005 | Category may define a default Expense Type for an expense transaction. |
-| BR-006 | Classification rules may independently assign Category, Expense Type, and Family Member. |
-| BR-007 | Classification rules must be evaluated according to a deterministic priority. |
-| BR-008 | The system must identify valid transactions that cannot currently be classified as requiring review. |
-| BR-009 | The system must support reprocessing when classification rules are added or modified. |
-| BR-010 | Reprocessing must preserve transaction identity and must not create duplicate financial events. |
-| BR-011 | The system must support budget planning and actual-vs-budget analysis. |
-| BR-012 | The system must provide Monthly Available Funds as a core financial metric. |
-| BR-013 | The system must allow new Categories, Expense Types, Family Members, and classification rules to be added without modifying the fundamental transaction model. |
-
----
-
-## Status
-
-Business requirements are considered **defined** at this stage.
-
-The next documentation artifact is:
-
-```text
-docs/functional_requirements.md
-```
-
-The functional requirements translate these business requirements into concrete system behaviors, processing rules, data flows, and acceptance criteria.
+The solution should prioritize practical financial control over excessive analytical complexity.
