@@ -1,309 +1,490 @@
 # Fam-Finance — Technical Steering
 
-## Technology Stack
+## 1. Technology Stack
 
 The project uses:
 
-- Python 3.11;
+- Python 3.11+;
+- Pandas;
+- OpenPyXL;
 - DuckDB;
 - dbt Core;
-- pandas;
-- openpyxl;
 - pytest;
 - Ruff;
 - Git;
 - Tableau.
 
-The architecture is:
+The project should remain local-first.
 
-```text
-Python
-    ↓
-DuckDB
-    ↓
-dbt Core
-    ↓
-Staging
-    ↓
-Intermediate
-    ↓
-Marts
-    ↓
-Tableau
-```
+---
 
-## Python
+## 2. Python Responsibilities
 
-Python is responsible for ingestion and orchestration.
+Python is responsible for:
 
-Python must handle:
-
-- input file discovery;
-- file type detection;
-- source-specific reading;
+- file discovery;
+- source identification;
+- data-contract loading;
 - input validation;
-- basic source standardization;
-- loading data into DuckDB;
-- invoking dbt;
+- CSV reading;
+- XLSX reading;
+- source-specific configuration;
+- canonicalization;
+- DuckDB loading;
 - pipeline orchestration.
 
-Python should not become the primary location for analytical business rules.
+Python should not contain the main analytical business logic.
 
-## Readers
+---
 
-Readers must isolate source-specific parsing logic.
+## 3. Reader Architecture
 
-Examples:
+Readers are organized primarily by file format rather than financial institution.
 
-```text
-BBVA XLSX reader
-Revolut CSV reader
-Cash input reader
-Budget input reader
-Income input reader
-Category rules reader
-Family members reader
-```
+Initial supported formats:
 
-Readers should transform source-specific structures into predictable Python structures or DataFrames.
+- CSV;
+- XLSX.
 
-They should not implement category classification.
+The architecture should support:
 
-## Writers / Loaders
+    Format Reader
+          +
+    Source Configuration
+          ↓
+    Canonical Structure
 
-Writers are responsible for loading validated input data into DuckDB.
+The same reader implementation should be reusable across multiple financial institutions.
 
-The loading process should:
+A new reader is justified only when the input format or parsing mechanism genuinely requires it.
 
-1. validate the input;
-2. normalize the technical schema where appropriate;
-3. load the dataset into DuckDB;
-4. preserve source traceability;
-5. avoid accidental duplication.
+---
 
-Database writes should be deterministic and reproducible.
+## 4. Source Configuration
 
-## DuckDB
+Financial institutions should be represented through configuration whenever possible.
 
-DuckDB is the local analytical database.
+Source configuration may define:
 
-Expected database path:
+- source name;
+- account;
+- file format;
+- file naming pattern;
+- worksheet;
+- header row;
+- column mappings;
+- date format;
+- amount format;
+- decimal conventions;
+- sign conventions;
+- source identifiers;
+- fields used for transaction identity.
 
-```text
-data/database/fam_finance.duckdb
-```
+Source configuration must not contain merchant-specific classification rules.
 
-Database access should be centralized through reusable Python utilities rather than opening unmanaged connections throughout the codebase.
+Merchant-specific behavior belongs in:
 
-The database file must be ignored by Git.
+    data/input/category_rules.csv
 
-## dbt
+---
 
-dbt Core is responsible for SQL transformations.
+## 5. Data Contracts
 
-Use:
+Data contracts are YAML files stored under:
 
-```text
-models/staging/
-models/intermediate/
-models/marts/
-seeds/
-tests/
-```
+    data_contracts/
 
-Business logic should be implemented in dbt wherever practical.
+Initial contracts:
 
-## dbt Seed
+    bbva.yaml
+    revolut.yaml
+    categories.yaml
+    budget.yaml
+    income.yaml
+    family_members.yaml
+    category_rules.yaml
 
-The project intentionally uses only one seed:
+Contracts define expected input structures and validation rules.
 
-```text
-dim_category.csv
-```
+They may define:
 
-The seed contains stable category metadata.
+- file format;
+- required fields;
+- optional fields;
+- data types;
+- nullable fields;
+- date formats;
+- amount formats;
+- accepted values;
+- structural constraints.
 
-Expected fields include:
+Contracts must be version-controlled.
 
-```text
-category_id
-category
-category_group
-expense_type
-need_want
-active
-```
+Contracts must not contain real personal data.
 
-Do not create seeds for personal or frequently changing configuration.
+---
 
-In particular, do not create seeds for:
+## 6. Validation
 
-- category rules;
-- family members;
-- budget;
-- income;
-- personal transaction data.
+Validation must occur before loading data into DuckDB.
 
-## Category Rules
+The ingestion process should:
 
-`category_rules` is protected local configuration.
+1. discover the input;
+2. identify source and format;
+3. load the applicable contract;
+4. validate structure;
+5. read and parse the file;
+6. apply source configuration;
+7. produce canonical data;
+8. load DuckDB.
 
-It supports:
+Invalid input should fail clearly.
 
+Validation errors should identify:
+
+- source file;
+- failing field;
+- validation reason;
+- relevant record when possible.
+
+Do not silently coerce invalid data into plausible but incorrect values.
+
+---
+
+## 7. Canonical Transaction Structure
+
+Bank and cash transactions must converge into a common canonical representation.
+
+At minimum, the structure should support:
+
+- transaction identity;
+- source;
+- account;
+- transaction date;
+- created date when available;
+- completed date when available;
+- original description;
 - normalized description;
+- amount;
+- category;
+- beneficiary;
+- review status.
+
+Source-specific fields may be preserved when useful for traceability.
+
+---
+
+## 8. Amount Handling
+
+Amounts must be standardized before analytical aggregation.
+
+The final analytical expense representation uses positive expense amounts.
+
+Sign conventions from individual sources must be handled during ingestion or standardization.
+
+Do not encode source-specific sign assumptions inside Tableau.
+
+---
+
+## 9. Date Handling
+
+Dates must be parsed explicitly according to the applicable source contract.
+
+Avoid relying on implicit locale-dependent parsing.
+
+Canonical dates should use consistent data types before data enters analytical models.
+
+When a source provides multiple dates, preserve the relevant source dates and explicitly identify the analytical transaction date.
+
+---
+
+## 10. Transaction Identity
+
+When a reliable source transaction identifier is unavailable, generate a deterministic fingerprint.
+
+The fingerprint may use:
+
+- date;
+- description;
+- amount;
+- account;
+- source.
+
+The identity logic must be deterministic and reproducible.
+
+Do not use random identifiers for deduplication.
+
+---
+
+## 11. Deduplication
+
+Deduplication must occur before transactions reach the final expense mart.
+
+Deduplication logic must be:
+
+- deterministic;
+- reproducible;
+- testable.
+
+The implementation must preserve enough information to explain why a transaction was retained or identified as a duplicate when practical.
+
+---
+
+## 12. Category Rules
+
+`category_rules.csv` is protected personal configuration.
+
+It must not be hard-coded into Python or dbt models.
+
+It provides rules for:
+
+- description normalization;
 - category assignment;
 - beneficiary assignment;
-- specific transaction exceptions.
+- transaction-specific exceptions.
 
-The rule system must support precedence.
+Rules may match using:
 
-Preferred conceptual order:
+- date;
+- description;
+- normalized description;
+- amount;
+- account;
+- source.
 
-```text
-Specific transaction rule
+Rule precedence must be explicit and deterministic.
+
+---
+
+## 13. Classification
+
+Classification belongs in the analytical transformation layer.
+
+The expected sequence is:
+
+    Canonical Transaction
         ↓
-Specific contextual rule
+    Transaction Identity
         ↓
-General merchant rule
+    Deduplication
         ↓
-Default classification
-```
+    Amount Normalization
+        ↓
+    Description Normalization
+        ↓
+    Classification
+        ↓
+    Beneficiary Assignment
+        ↓
+    Review Status
 
-The implementation should not assume that merchant alone determines category.
+Do not implement the core classification engine in Tableau.
 
-## Normalized Description
+---
 
-`normalized_description` is created before final category classification.
-
-It is a transaction attribute.
-
-Do not introduce a separate normalized-description dimension unless a future requirement explicitly justifies it.
-
-Normalization should be driven by `category_rules`.
-
-## Classification
-
-Classification is deterministic.
-
-It should use:
-
-- category rules;
-- `dim_category`;
-- family members where required.
-
-Category metadata should not be independently recalculated per transaction.
-
-A transaction receives a category and beneficiary.
-
-Category metadata is obtained from `dim_category`.
-
-## Beneficiary
-
-Beneficiary is optional.
-
-Use a protected family member reference.
-
-If no specific member is identified:
-
-```text
-Family
-```
-
-Beneficiary must not be encoded into the category itself.
-
-For example, do not create categories such as:
-
-```text
-Shopping - Child 1
-Shopping - Adult 1
-```
-
-Use:
-
-```text
-Category = Shopping
-Beneficiary = Child 1
-```
-
-## Amounts
-
-Final analytical expense amounts should use a consistent sign convention.
-
-Expenses should be represented as positive values in analytical marts.
-
-Source-specific signs must be normalized during transformation.
-
-## Dates
-
-Source dates must be standardized.
-
-Where available, preserve:
-
-- source/created date;
-- completed/transaction date.
-
-The analytical transaction date should be clearly defined and used consistently.
-
-## Transaction Identity
-
-When a reliable source transaction identifier is unavailable, create a deterministic fingerprint using relevant fields such as:
-
-```text
-date
-description
-amount
-account/source
-```
-
-The exact fingerprint implementation may evolve, but it must be deterministic.
-
-## Mixed Purchases
-
-Do not automatically split a transaction into multiple analytical rows.
-
-If a single payment contains several conceptual purchases, classify it using available transaction-level information.
-
-Specific date + description + amount rules are allowed.
-
-## Default Classification
+## 14. Default Classification
 
 When no classification rule matches:
 
-```text
-Category = Miscellaneous
-Beneficiary = Family
-Review Status = Needs Review
-```
+    Category = Miscellaneous
+    Beneficiary = Family
+    Review Status = Needs Review
 
-The transaction must remain in the analytical dataset.
+The transaction must remain visible in the analytical output.
 
-## Data Privacy
+---
 
-Never hard-code personal financial information.
+## 15. Category Reference
 
-Do not commit:
+`dim_category` is the source of truth for category metadata.
 
-- raw bank files;
-- category rules;
-- family members;
-- budgets;
+Expected location:
+
+    dbt/seeds/dim_category.csv
+
+It provides:
+
+- category;
+- category group;
+- expense type;
+- need/want;
+- active status.
+
+Do not duplicate these classifications through independent transaction-level logic.
+
+---
+
+## 16. Beneficiary Reference
+
+`family_members.csv` is the protected source for valid beneficiary values.
+
+Expected location:
+
+    data/input/family_members.csv
+
+Beneficiary remains independent from category.
+
+When no specific beneficiary is known:
+
+    beneficiary = Family
+
+---
+
+## 17. Non-Expense Transactions
+
+The analytical pipeline must identify non-expense financial movements before they reach `mart_expenses`.
+
+Examples:
+
+- transfers between own accounts;
+- internal movements;
+- debt principal repayment.
+
+The system is not a complete accounting system.
+
+---
+
+## 18. DuckDB
+
+DuckDB is the local analytical database.
+
+Expected path:
+
+    data/database/fam_finance.duckdb
+
+Python loads source data into DuckDB.
+
+dbt reads and transforms data in DuckDB.
+
+The database file must remain outside Git.
+
+---
+
+## 19. dbt
+
+dbt Core is responsible for:
+
+- staging;
+- intermediate transformations;
+- marts;
+- analytical tests.
+
+Expected layers:
+
+    dbt/
+    └── models/
+        ├── staging/
+        ├── intermediate/
+        └── marts/
+
+The initial marts are:
+
+    mart_expenses
+    mart_income
+    mart_budget
+    mart_monthly_financials
+
+Do not use dbt as the file ingestion layer.
+
+---
+
+## 20. dbt Seeds
+
+Only stable, version-controlled reference data should be implemented as a dbt seed.
+
+Initial seed:
+
+    dim_category
+
+Do not use dbt seeds for protected personal inputs such as:
+
+- budget;
 - income;
-- personal cash transactions;
-- DuckDB database.
+- family members;
+- category rules.
 
-Use local configuration and environment-independent paths.
+---
 
-## Code Quality
+## 21. Error Handling
 
-Follow:
+Errors should fail explicitly when continuing would produce incorrect financial data.
 
-- PEP 8;
-- type hints where practical;
-- small single-purpose functions;
-- clear naming;
-- explicit error handling;
-- deterministic behavior.
+Examples include:
 
-Use Ruff for linting.
+- unsupported file format;
+- missing required column;
+- invalid date;
+- invalid amount;
+- invalid configuration;
+- contract violation;
+- database loading failure.
 
-Avoid unnecessary abstractions.
+Avoid silent fallback behavior that hides data-quality problems.
+
+---
+
+## 22. Configuration over Hard-Coding
+
+Prefer configuration when behavior varies by financial institution.
+
+Do not create duplicated code such as:
+
+    read_bbva()
+    read_n26()
+    read_myinvestor()
+    read_traderepublic()
+
+when a generic format reader plus source configuration can solve the problem.
+
+Prefer:
+
+    read_xlsx(file, source_config)
+    read_csv(file, source_config)
+
+with source-specific mappings and parsing rules.
+
+---
+
+## 23. Dependency Philosophy
+
+Use the smallest practical dependency set.
+
+Do not introduce additional frameworks or libraries unless they provide clear value.
+
+Existing project dependencies should be preferred when they already solve the problem adequately.
+
+---
+
+## 24. Code Quality
+
+Python code should:
+
+- follow clear module boundaries;
+- use explicit types where useful;
+- avoid unnecessary abstraction;
+- provide deterministic behavior;
+- be testable;
+- be readable.
+
+Ruff should be used for linting.
+
+Pytest should be used for Python tests.
+
+---
+
+## 25. Security and Privacy
+
+Never hard-code:
+
+- personal financial data;
+- family member names;
+- merchant rules;
+- secrets;
+- credentials.
+
+Protected data must remain outside Git.
+
+The `.env` file and personal data directories must be excluded through `.gitignore`.
+
+Local-first processing is preferred.

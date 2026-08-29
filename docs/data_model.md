@@ -7,7 +7,7 @@ This document defines the logical data model for Fam-Finance.
 The model is designed to:
 
 - consolidate heterogeneous financial sources;
-- standardize transactions;
+- validate and standardize source data;
 - identify and deduplicate transactions;
 - normalize descriptions;
 - classify expenses deterministically;
@@ -21,9 +21,12 @@ The model follows the project architecture:
 
 ```mermaid
 flowchart LR
-    A[Inputs] --> B[Staging]
-    B --> C[Intermediate]
-    C --> D[Marts]
+    A[External Raw Files] --> B[Python Ingestion]
+    C[Managed Inputs] --> B
+    B --> D[DuckDB]
+    D --> E[Staging]
+    E --> F[Intermediate]
+    F --> G[Marts]
 ```
 
 ---
@@ -34,7 +37,8 @@ The logical model is divided into four levels:
 
 | Layer | Purpose |
 |---|---|
-| Inputs | External and protected source data |
+| External Raw | Original financial files exported from external sources |
+| Managed Inputs | User-maintained financial and configuration datasets |
 | Staging | Standardized source structures |
 | Intermediate | Reusable business transformations |
 | Marts | Business-ready analytical datasets |
@@ -42,94 +46,307 @@ The logical model is divided into four levels:
 The conceptual mapping is:
 
 ```text
-Inputs       → Raw / Bronze
-Staging      → Bronze
+External Raw → Raw / Bronze
+Managed Inputs → Input
+Staging → Bronze
 Intermediate → Silver
-Marts        → Gold
+Marts → Gold
 ```
 
 The project uses the dbt terminology `staging`, `intermediate`, and `marts` for the implemented analytical layers.
+
+External raw files and managed inputs are ingestion assets rather than dbt analytical layers.
 
 ---
 
 # 3. Input Data Model
 
-The main input datasets are:
+Fam-Finance has two different types of input data:
 
 ```mermaid
 flowchart TD
-    A[Inputs]
+    A[Input Data]
 
-    A --> B[bank_transaction]
-    A --> C[cash_transaction]
-    A --> D[category_rules]
-    A --> E[family_members]
-    A --> F[budget]
-    A --> G[income]
+    A --> B[External Raw Files]
+    A --> C[Managed Inputs]
+
+    B --> B1[BBVA]
+    B --> B2[Revolut]
+    B --> B3[Future Financial Sources]
+
+    C --> C1[categories.csv]
+    C --> C2[expense_types.csv]
+    C --> C3[budget.csv]
+    C --> C4[income.csv]
+    C --> C5[family_members.csv]
+    C --> C6[category_rules.csv]
 ```
 
-These inputs have different purposes.
+These inputs have different ownership and lifecycle characteristics.
 
-| Input | Purpose | Git |
-|---|---|---|
-| `bank_transaction` | Raw bank transactions | No |
-| `cash_transaction` | Manually registered cash expenses | No |
-| `category_rules` | Classification and normalization rules | No |
-| `family_members` | Beneficiary reference data | No |
-| `budget` | Planned spending | No |
-| `income` | Income information | No |
-| `dim_category` | Stable category taxonomy | Yes, as dbt seed |
+| Input | Purpose | Location | Git |
+|---|---|---|---|
+| Bank exports | External financial transactions | `data/raw/YYYY-MM/` | No |
+| `categories.csv` | Category reference input | `data/input/` | No |
+| `expense_types.csv` | Expense type reference input | `data/input/` | No |
+| `budget.csv` | Planned spending | `data/input/` | No |
+| `income.csv` | Income information | `data/input/` | No |
+| `family_members.csv` | Beneficiary reference data | `data/input/` | No |
+| `category_rules.csv` | Classification configuration | `data/input/` | No |
+
+The stable category taxonomy is ultimately represented by the dbt seed `dim_category`.
 
 ---
 
-# 4. `bank_transaction`
+# 4. External Raw Data
 
-`bank_transaction` contains transactions imported from financial institutions.
+External raw data consists of files exported from financial institutions.
+
+The initial sources are:
+
+- BBVA;
+- Revolut.
+
+Raw files are stored under:
+
+```text
+data/raw/YYYY-MM/
+```
+
+Example:
+
+```text
+data/raw/
+├── 2026-08/
+│   ├── bbva_personal.xlsx
+│   ├── bbva_joint.xlsx
+│   └── revolut.csv
+└── 2026-09/
+    ├── bbva_personal.xlsx
+    └── revolut.csv
+```
+
+Raw files must remain unchanged after being placed in the project.
+
+The raw layer preserves the original source representation.
+
+The source-specific file structure is not required to be identical between institutions.
+
+Source differences are resolved during ingestion and staging.
+
+---
+
+# 5. Data Contracts
+
+Each input dataset has an associated Data Contract describing how it must be interpreted and validated.
+
+The contracts are stored separately from the data:
+
+```text
+config/
+└── data_contracts/
+    ├── bbva.yml
+    ├── revolut.yml
+    ├── categories.yml
+    ├── budget.yml
+    ├── income.yml
+    ├── family_members.yml
+    └── category_rules.yml
+```
+
+Data Contracts contain structural and parsing definitions only.
+
+They must not contain actual personal financial data.
+
+The contracts may define:
+
+- dataset identifier;
+- expected file format;
+- required columns;
+- optional columns;
+- data types;
+- parsing rules;
+- column mappings;
+- worksheet configuration;
+- header position;
+- validation rules;
+- other source-specific technical configuration.
+
+Conceptually:
+
+```text
+Input File
+    ↓
+Data Contract
+    ↓
+Generic Reader
+    ↓
+Validation
+    ↓
+Standardized Input
+```
+
+---
+
+# 6. Managed Inputs
+
+Managed inputs are user-maintained datasets stored directly under:
+
+```text
+data/input/
+```
+
+The expected structure is:
+
+```text
+data/input/
+├── categories.csv
+├── expense_types.csv
+├── budget.csv
+├── income.csv
+├── family_members.csv
+└── category_rules.csv
+```
+
+Each file represents one canonical managed dataset.
+
+Unlike external raw files, managed input filenames and structures are controlled by the Fam-Finance project.
+
+Managed inputs are validated using their corresponding Data Contracts before being loaded into DuckDB.
+
+---
+
+# 7. `bank_transaction`
+
+`bank_transaction` represents transactions imported from external financial institutions.
 
 Initial sources include:
 
 - BBVA;
 - Revolut.
 
-The source-specific structure may differ between institutions.
+The original source structure may differ between institutions.
 
-Python is responsible for reading and loading these sources.
+Python is responsible for reading these files and loading their data into the ingestion layer.
 
-The input model should preserve relevant source information, including:
+The model should preserve relevant source information, including:
 
 - source institution;
 - account;
 - original transaction description;
 - source dates;
 - source amount;
-- source-specific identifiers when available.
+- source-specific identifiers when available;
+- source file information when useful for traceability.
 
 The exact source schema may differ between files.
 
-Source-specific differences should be resolved in the staging layer.
+Source-specific differences should be resolved before the canonical transaction model is consumed by downstream transformations.
 
 ---
 
-# 5. `cash_transaction`
+# 8. `cash_transaction`
 
-`cash_transaction` contains manually registered cash expenses.
+`cash_transaction` represents manually registered cash expenses.
 
-The purpose of this dataset is to capture relevant cash spending that would otherwise not appear in bank transactions.
+Its purpose is limited to capturing relevant cash spending that would otherwise not appear in bank transactions.
 
-The model does not attempt to represent:
+The project does not attempt to maintain a complete cash accounting system.
+
+The model does not attempt to track:
 
 - cash withdrawals;
 - cash balances;
 - physical cash holdings;
 - cash reconciliation.
 
-Cash transactions must eventually be transformed into the same analytical structure as bank expenses.
+Cash transactions should eventually be transformed into the same analytical transaction structure as bank expenses.
+
+The expected grain is:
+
+```text
+One manually registered cash expense
+```
 
 ---
 
-# 6. `category_rules`
+# 9. `categories`
 
-`category_rules` contains the protected deterministic rules used to classify transactions.
+`categories.csv` is a managed input representing the user-maintained category reference.
+
+It is stored at:
+
+```text
+data/input/categories.csv
+```
+
+Its structure is validated through:
+
+```text
+config/data_contracts/categories.yml
+```
+
+The managed input is used as the source from which the stable category taxonomy can be maintained.
+
+The analytical representation is:
+
+```text
+dim_category
+```
+
+which is loaded as a dbt seed.
+
+The exact relationship between the managed input and the dbt seed should be finalized during implementation.
+
+---
+
+# 10. `expense_types`
+
+`expense_types.csv` contains the controlled vocabulary for expense types.
+
+It is stored at:
+
+```text
+data/input/expense_types.csv
+```
+
+Its structure is validated through:
+
+```text
+config/data_contracts/expense_types.yml
+```
+
+Expense types describe how financial allocations behave analytically.
+
+The expected initial values are:
+
+```text
+Fixed
+Variable
+Savings
+```
+
+Expense type should not be independently assigned to every transaction.
+
+It is determined through the transaction's category relationship.
+
+---
+
+# 11. `category_rules`
+
+`category_rules.csv` contains the protected deterministic rules used to classify transactions.
+
+It is stored at:
+
+```text
+data/input/category_rules.csv
+```
+
+Its structure is validated through:
+
+```text
+config/data_contracts/category_rules.yml
+```
 
 This is a dynamic personal configuration dataset and must not be committed to Git.
 
@@ -163,13 +380,27 @@ The important design principle is that normalization and classification use the 
 
 ---
 
-# 7. `family_members`
+# 12. `family_members`
 
-`family_members` contains the possible beneficiaries of transactions.
+`family_members.csv` contains the possible beneficiaries of transactions.
+
+It is stored at:
+
+```text
+data/input/family_members.csv
+```
+
+Its structure is validated through:
+
+```text
+config/data_contracts/family_members.yml
+```
 
 This is protected local data and must not be committed to Git.
 
-The model should support:
+The model should support a family-level beneficiary and individual family members.
+
+Conceptually:
 
 ```text
 Family
@@ -191,9 +422,21 @@ Family
 
 ---
 
-# 8. `budget`
+# 13. `budget`
 
-`budget` contains planned spending amounts.
+`budget.csv` contains planned spending amounts.
+
+It is stored at:
+
+```text
+data/input/budget.csv
+```
+
+Its structure is validated through:
+
+```text
+config/data_contracts/budget.yml
+```
 
 Budget is protected local financial information and must not be committed to Git.
 
@@ -203,7 +446,7 @@ The model should support budgeting by:
 - category;
 - amount.
 
-The category provides its group and analytical attributes through `dim_category`.
+The category provides its analytical attributes through `dim_category`.
 
 The budget model should therefore avoid duplicating:
 
@@ -213,23 +456,40 @@ The budget model should therefore avoid duplicating:
 
 ---
 
-# 9. `income`
+# 14. `income`
 
-`income` contains income information separately from expense transactions.
+`income.csv` contains income information separately from expense transactions.
+
+It is stored at:
+
+```text
+data/input/income.csv
+```
+
+Its structure is validated through:
+
+```text
+config/data_contracts/income.yml
+```
 
 Income is protected financial information and must not be committed to Git.
 
 Income must not be represented as an expense category.
 
-The model should support analysis by period and relevant income attributes.
+The model should support analysis by:
+
+- date or period;
+- income source;
+- amount;
+- relevant income attributes.
 
 ---
 
-# 10. `dim_category`
+# 15. `dim_category`
 
 `dim_category` is the central category reference table.
 
-It is the only dbt seed in the initial architecture.
+It is the stable analytical representation of the category taxonomy.
 
 Expected location:
 
@@ -237,7 +497,7 @@ Expected location:
 dbt/seeds/dim_category.csv
 ```
 
-The table represents the stable category taxonomy used throughout the project.
+The table represents the category taxonomy used throughout the project.
 
 A conceptual structure is:
 
@@ -283,7 +543,7 @@ Individual transaction exceptions should be handled by `category_rules`, not by 
 
 ---
 
-# 11. Category and Attribute Relationship
+# 16. Category and Attribute Relationship
 
 The category is the source of truth for its analytical attributes.
 
@@ -319,9 +579,9 @@ This prevents contradictory classifications.
 
 ---
 
-# 12. Staging Models
+# 17. Staging Models
 
-The staging layer standardizes the heterogeneous inputs.
+The staging layer standardizes heterogeneous inputs.
 
 Expected staging models may include:
 
@@ -331,6 +591,10 @@ stg_revolut_transactions
 stg_cash_transactions
 stg_budget
 stg_income
+stg_categories
+stg_expense_types
+stg_family_members
+stg_category_rules
 ```
 
 The exact model names may evolve during implementation.
@@ -341,13 +605,14 @@ Staging models should focus on:
 - data types;
 - source identification;
 - source-specific cleanup;
-- source traceability.
+- source traceability;
+- basic structural validation.
 
 Complex classification logic should not be implemented in staging.
 
 ---
 
-# 13. Canonical Transaction Model
+# 18. Canonical Transaction Model
 
 After source standardization, bank and cash transactions should be represented using a common transaction structure.
 
@@ -381,7 +646,7 @@ Additional source-specific attributes may be preserved where useful for traceabi
 
 ---
 
-# 14. Transaction Identity and Deduplication
+# 19. Transaction Identity and Deduplication
 
 A deterministic transaction identity must be established before final analytical classification.
 
@@ -391,7 +656,8 @@ When the source does not provide a reliable unique identifier, a fingerprint may
 date
 description
 amount
-account/source
+account
+source
 ```
 
 The conceptual flow is:
@@ -406,9 +672,11 @@ flowchart LR
 
 Deduplication must occur before the transaction reaches the final expense mart.
 
+The deduplication strategy must avoid incorrectly removing legitimate recurring transactions.
+
 ---
 
-# 15. Intermediate Transaction Model
+# 20. Intermediate Transaction Model
 
 The intermediate transaction model is the main reusable business layer.
 
@@ -430,7 +698,7 @@ The resulting model should contain a clean and consistently classified transacti
 
 ---
 
-# 16. `normalized_description`
+# 21. `normalized_description`
 
 `normalized_description` is an attribute of the transaction rather than a separate dimension.
 
@@ -465,7 +733,7 @@ A separate `normalized_description` table is therefore unnecessary.
 
 ---
 
-# 17. Classification Model
+# 22. Classification Model
 
 Classification is deterministic and rule-based.
 
@@ -499,7 +767,7 @@ This supports merchants such as Amazon where the merchant alone is insufficient 
 
 ---
 
-# 18. Beneficiary Model
+# 23. Beneficiary Model
 
 Beneficiary is represented independently from category.
 
@@ -533,7 +801,7 @@ beneficiary_id = FAMILY
 
 ---
 
-# 19. Mixed and Ambiguous Purchases
+# 24. Mixed and Ambiguous Purchases
 
 The analytical grain is normally one bank or cash transaction.
 
@@ -571,7 +839,7 @@ Manual transaction splitting is outside the initial scope.
 
 ---
 
-# 20. Review Status
+# 25. Review Status
 
 Transactions must have a review status to distinguish automatically classified transactions from transactions requiring attention.
 
@@ -596,7 +864,7 @@ Transactions requiring review must remain visible in analytical outputs.
 
 ---
 
-# 21. Financial Goal Transactions
+# 26. Financial Goal Transactions
 
 Savings, investments, and short-term goals are represented as categories within `dim_category`.
 
@@ -623,7 +891,7 @@ The model therefore allows monthly contributions to these goals to remain visibl
 
 ---
 
-# 22. Non-Expense Transactions
+# 27. Non-Expense Transactions
 
 Transactions that do not represent household expenses must be excluded from expense analysis.
 
@@ -639,7 +907,7 @@ The project does not attempt to provide complete accounting or cash-flow trackin
 
 ---
 
-# 23. Expense Mart
+# 28. Expense Mart
 
 `mart_expenses` is the primary analytical model for household expenses.
 
@@ -669,7 +937,7 @@ Category attributes should be obtained through the category relationship rather 
 
 ---
 
-# 24. Budget Mart
+# 29. Budget Mart
 
 `mart_budget` provides business-ready budget information.
 
@@ -688,9 +956,11 @@ The mart should support:
 
 Actual spending should be joined to budget at the appropriate analytical grain rather than duplicated inside the budget input.
 
+Budget variance should be calculated from the analytical outputs rather than stored as manually maintained input data.
+
 ---
 
-# 25. Income Mart
+# 30. Income Mart
 
 `mart_income` provides business-ready income information.
 
@@ -705,7 +975,7 @@ Income remains logically independent from expense classification.
 
 ---
 
-# 26. Monthly Financial Mart
+# 31. Monthly Financial Mart
 
 `mart_monthly_financials` provides a consolidated monthly analytical view.
 
@@ -723,7 +993,7 @@ The model should avoid double-counting by maintaining clear analytical grains be
 
 ---
 
-# 27. Logical Relationships
+# 32. Logical Relationships
 
 The principal logical relationships are:
 
@@ -751,7 +1021,7 @@ The diagram represents logical relationships rather than strict physical foreign
 
 ---
 
-# 28. Data Model Flow
+# 33. Data Model Flow
 
 The complete transaction flow is:
 
@@ -783,16 +1053,18 @@ flowchart TD
 
 ---
 
-# 29. Data Ownership and Persistence
+# 34. Data Ownership and Persistence
 
 | Dataset | Layer | Persistence | Protected |
 |---|---|---|---|
-| `bank_transaction` | Input | Local files / DuckDB | Yes |
-| `cash_transaction` | Input | Local input | Yes |
-| `category_rules` | Input | Local input | Yes |
-| `family_members` | Input | Local input | Yes |
-| `budget` | Input | Local input | Yes |
-| `income` | Input | Local input | Yes |
+| External bank files | External Raw | Local files | Yes |
+| `cash_transaction` | Managed Input | Local input | Yes |
+| `categories` | Managed Input | Local input | Yes |
+| `expense_types` | Managed Input | Local input | Yes |
+| `category_rules` | Managed Input | Local input | Yes |
+| `family_members` | Managed Input | Local input | Yes |
+| `budget` | Managed Input | Local input | Yes |
+| `income` | Managed Input | Local input | Yes |
 | `dim_category` | Seed | dbt seed | No |
 | Staging models | Staging | DuckDB | No |
 | Intermediate models | Intermediate | DuckDB | No |
@@ -803,59 +1075,65 @@ flowchart TD
 
 ---
 
-# 30. Data Model Principles
+# 35. Data Model Principles
 
 The data model should follow these principles:
 
-1. Keep the category taxonomy small and meaningful.
-2. Do not create categories for individual transactions.
-3. Use `dim_category` as the single source of truth for category attributes.
-4. Keep `category_rules` protected and independent from Git.
-5. Use one unified rule structure for normalization and classification.
-6. Keep `normalized_description` as a transaction attribute.
-7. Keep beneficiary independent from category.
-8. Default unspecified beneficiary to Family.
-9. Keep the transaction as the default analytical grain.
-10. Do not automatically split mixed purchases.
-11. Keep financial goal contributions visible but distinguish them from consumption expenses.
-12. Keep income separate from expenses.
-13. Exclude non-expense financial movements from expense analysis.
-14. Preserve source traceability.
-15. Keep business logic in dbt rather than Tableau.
-16. Prefer simple structures that are easy to maintain and test.
+1. Keep external raw files immutable.
+2. Keep managed inputs separate from external raw files.
+3. Keep Data Contracts separate from personal data.
+4. Use generic readers for supported file formats.
+5. Keep the category taxonomy small and meaningful.
+6. Do not create categories for individual transactions.
+7. Use `dim_category` as the single source of truth for category attributes.
+8. Keep `category_rules` protected and independent from Git.
+9. Use one unified rule structure for normalization and classification.
+10. Keep `normalized_description` as a transaction attribute.
+11. Keep beneficiary independent from category.
+12. Default unspecified beneficiary to Family.
+13. Keep the transaction as the default analytical grain.
+14. Do not automatically split mixed purchases.
+15. Keep financial goal contributions visible but distinguish them from consumption expenses.
+16. Keep income separate from expenses.
+17. Exclude non-expense financial movements from expense analysis.
+18. Preserve source traceability.
+19. Keep business logic in dbt rather than Tableau.
+20. Prefer simple structures that are easy to maintain and test.
 
 ---
 
-# 31. Expected Final Analytical Model
+# 36. Expected Final Analytical Model
 
 The resulting analytical structure can be summarized as:
 
 ```mermaid
 flowchart TD
-    A[Inputs]
+    A[External Raw Files] --> B[Python Ingestion]
+    C[Managed Inputs] --> B
 
-    A --> B[Staging]
+    B --> D[DuckDB]
 
-    B --> C[Intermediate]
+    D --> E[Staging]
 
-    C --> D[Transaction Classification]
+    E --> F[Intermediate]
 
-    D --> E[Category]
-    D --> F[Beneficiary]
-    D --> G[Review Status]
+    F --> G[Transaction Classification]
 
-    E --> H[dim_category]
-    F --> I[family_members]
+    G --> H[Category]
+    G --> I[Beneficiary]
+    G --> J[Review Status]
 
-    D --> J[mart_expenses]
-    K[budget] --> L[mart_budget]
-    M[income] --> N[mart_income]
+    H --> K[dim_category]
+    I --> L[family_members]
 
-    J --> O[mart_monthly_financials]
-    L --> O
-    N --> O
+    G --> M[mart_expenses]
 
-    H --> O
+    N[budget] --> O[mart_budget]
+    P[income] --> Q[mart_income]
+
+    M --> R[mart_monthly_financials]
+    O --> R
+    Q --> R
 ```
 
 The model is intentionally designed to provide enough dimensionality for useful family financial analysis without turning the project into a full accounting system.

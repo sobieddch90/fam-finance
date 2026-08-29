@@ -1,229 +1,334 @@
 # Fam-Finance — Project Structure Steering
 
-## Repository Structure
+## 1. Repository Structure
 
 The project follows this structure:
 
-```text
-fam-finance/
-│
-├── .env.example
-├── .gitignore
-├── README.md
-├── pyproject.toml
-│
-├── docs/
-│   ├── business_requirements.md
-│   ├── functional_requirements.md
-│   ├── architecture.md
-│   ├── data_model.md
-│   └── ...
-│
-├── src/
-│   └── fam_finance/
-│       ├── __init__.py
-│       ├── ...
-│
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── ...
-│
-├── dbt/
-│   ├── dbt_project.yml
-│   ├── models/
-│   │   ├── staging/
-│   │   ├── intermediate/
-│   │   └── marts/
-│   ├── seeds/
-│   │   └── dim_category.csv
-│   └── tests/
-│
-└── data/
-    ├── raw/
-    │   └── YYYY-MM/
-    ├── input/
-    └── database/
-        └── fam_finance.duckdb
-```
+    fam-finance/
+    │
+    ├── .env.example
+    ├── .gitignore
+    ├── README.md
+    ├── pyproject.toml
+    │
+    ├── docs/
+    │   ├── business_requirements.md
+    │   ├── functional_requirements.md
+    │   ├── architecture.md
+    │   ├── data_model.md
+    │   └── ...
+    │
+    ├── data_contracts/
+    │   ├── bbva.yaml
+    │   ├── revolut.yaml
+    │   ├── categories.yaml
+    │   ├── budget.yaml
+    │   ├── income.yaml
+    │   ├── family_members.yaml
+    │   └── category_rules.yaml
+    │
+    ├── data/
+    │   ├── raw/
+    │   │   └── YYYY-MM/
+    │   ├── input/
+    │   │   ├── budget.csv
+    │   │   ├── income.csv
+    │   │   ├── family_members.csv
+    │   │   └── category_rules.csv
+    │   └── database/
+    │       └── fam_finance.duckdb
+    │
+    ├── src/
+    │   └── fam_finance/
+    │       ├── __init__.py
+    │       └── ...
+    │
+    ├── tests/
+    │   └── ...
+    │
+    ├── dbt/
+    │   ├── dbt_project.yml
+    │   ├── models/
+    │   │   ├── staging/
+    │   │   ├── intermediate/
+    │   │   └── marts/
+    │   ├── seeds/
+    │   │   └── dim_category.csv
+    │   └── tests/
+    │
+    └── ...
 
-The exact directory structure may evolve when implementation requirements justify it, but responsibilities should remain separated.
+---
 
-## Application Responsibilities
+## 2. Data Directory Rules
 
-### `src/fam_finance`
+### `data/raw/`
 
-Python application code.
+Contains immutable source transaction files.
 
-Responsible for:
+Structure:
 
-- input file discovery;
-- input validation;
-- source-specific readers;
-- canonicalization required before loading;
-- DuckDB interaction;
-- writers/loaders;
-- pipeline orchestration.
+    data/raw/YYYY-MM/
 
-Python should not contain the main analytical classification logic.
+The directory may contain multiple files for different accounts or institutions.
 
-### `dbt`
+Example:
 
-Responsible for:
+    data/raw/
+    ├── 2026-07/
+    │   ├── bbva_account_1.xlsx
+    │   ├── bbva_joint.xlsx
+    │   └── revolut_joint.csv
+    └── 2026-08/
+        ├── bbva_account_1.xlsx
+        └── revolut_joint.csv
 
-- SQL transformations;
-- data modeling;
-- classification;
-- normalization;
-- deduplication;
-- analytical marts;
-- data quality tests.
+Do not modify raw files during ingestion.
 
-### `data/raw`
+Do not transform raw files in place.
 
-Contains original source files.
+---
 
-Raw files should not be modified by the pipeline.
+## 3. `data/input/`
 
-Expected organization:
+Contains current user-managed financial and configuration data.
 
-```text
-data/raw/YYYY-MM/
-```
+Expected files:
 
-### `data/input`
+    data/input/
+    ├── budget.csv
+    ├── income.csv
+    ├── family_members.csv
+    └── category_rules.csv
 
-Contains protected manually maintained inputs and configuration.
+These files represent the current managed state of their respective datasets.
 
-Potential inputs include:
+They are not partitioned by `YYYY-MM`.
 
-```text
-category_rules
-family_members
-budget
-income
-cash_transaction
-```
+Do not create unnecessary subdirectories when there is only one logical file for each dataset.
 
-These files are local and must not be committed to Git.
+All files in this directory containing personal or financial data must remain outside Git.
 
-### `data/database`
+---
 
-Contains the local DuckDB database.
+## 4. `data_contracts/`
 
-The database file must not be committed to Git.
+Contains version-controlled YAML definitions for input validation.
 
-## Data Model Files
+Initial files:
 
-The main logical input datasets are:
+    data_contracts/
+    ├── bbva.yaml
+    ├── revolut.yaml
+    ├── categories.yaml
+    ├── budget.yaml
+    ├── income.yaml
+    ├── family_members.yaml
+    └── category_rules.yaml
 
-```text
-bank_transaction
-cash_transaction
-category_rules
-family_members
-budget
-income
-dim_category
-```
+Contracts describe expected input structures.
 
-Only:
+Contracts must not contain actual personal data.
 
-```text
-dim_category
-```
+The contracts should remain independent from the physical data files.
 
-is a dbt seed.
+---
 
-## Data Layers
+## 5. Database
 
-The implemented analytical layers are:
+The DuckDB database must be located at:
 
-```text
-Input
-    ↓
-Staging
-    ↓
-Intermediate
-    ↓
-Marts
-```
+    data/database/fam_finance.duckdb
 
-Conceptually:
+The database file is generated data and must not be committed to Git.
 
-```text
-Raw / Input → Bronze
-Staging     → Bronze
-Intermediate → Silver
-Marts        → Gold
-```
+The database should be treated as a local execution artifact.
 
-The dbt terminology is authoritative for implementation.
+---
 
-## Staging
+## 6. Source Code Structure
 
-Staging models standardize source-specific data.
+Python source code belongs under:
+
+    src/fam_finance/
+
+Python modules should be organized by responsibility rather than by individual financial institution whenever possible.
+
+The ingestion architecture should conceptually separate:
+
+    File Format Reader
+            ↓
+    Source Configuration
+            ↓
+    Canonicalization
+            ↓
+    DuckDB Loader
+
+Do not create one reader implementation per bank when the same file format can be supported through configuration.
+
+For example:
+
+    CSV Reader
+        ├── Revolut configuration
+        ├── N26 configuration
+        └── Other CSV configuration
+
+    XLSX Reader
+        ├── BBVA configuration
+        ├── N26 configuration
+        └── Other XLSX configuration
+
+---
+
+## 7. Reader Responsibilities
+
+Format readers should be responsible for reading files of a supported format.
 
 Examples:
 
-```text
-stg_bbva_transactions
-stg_revolut_transactions
-stg_cash_transactions
-stg_budget
-stg_income
-```
+- CSV reader;
+- XLSX reader.
 
-Model names may evolve if required by implementation.
+Readers should not contain personal merchant rules or business classification logic.
 
-Staging must remain focused on source standardization.
+Source configuration should define source-specific structural information such as:
 
-## Intermediate
+- column mappings;
+- sheet names;
+- header locations;
+- date formats;
+- amount formats;
+- sign conventions;
+- source identifiers;
+- account identifiers.
 
-Intermediate models contain reusable business logic.
+---
 
-Expected responsibilities include:
+## 8. Ingestion Modules
 
-- transaction identity;
-- deduplication;
-- amount normalization;
-- normalized description;
-- classification;
-- beneficiary assignment;
-- review status.
+The ingestion layer should be decomposed into clear responsibilities.
 
-## Marts
+Conceptual responsibilities include:
 
-Expected analytical marts:
+    File Discovery
+    Source Identification
+    Contract Loading
+    Validation
+    File Reading
+    Source Configuration
+    Canonicalization
+    DuckDB Loading
+    Orchestration
 
-```text
-mart_expenses
-mart_income
-mart_budget
-mart_monthly_financials
-```
+Avoid creating overly large modules that combine all ingestion responsibilities.
 
-Marts must be business-ready and suitable for Tableau consumption.
+Avoid abstractions that do not provide practical value.
 
-## Configuration and Reference Data
+---
 
-`dim_category` is version-controlled reference data.
+## 9. dbt Structure
 
-`category_rules` is protected dynamic configuration.
+dbt models must follow:
 
-`family_members` is protected personal reference data.
+    dbt/
+    ├── models/
+    │   ├── staging/
+    │   ├── intermediate/
+    │   └── marts/
+    ├── seeds/
+    └── tests/
 
-Do not move personal configuration into Git merely for convenience.
+### Staging
 
-## Naming
+Standardize source data.
 
-Use:
+### Intermediate
 
-- `snake_case` for Python;
-- `snake_case` for database fields;
-- `stg_` for staging models;
-- `int_` for intermediate models;
-- `mart_` for marts;
-- `dim_` for dimensions/reference models.
+Implement reusable business transformations.
 
-Use descriptive names and avoid unexplained abbreviations.
+### Marts
+
+Expose business-ready analytical datasets.
+
+Expected marts:
+
+    mart_expenses
+    mart_income
+    mart_budget
+    mart_monthly_financials
+
+---
+
+## 10. dbt Seed
+
+The only initial dbt seed is:
+
+    dbt/seeds/dim_category.csv
+
+Do not convert protected personal configuration into dbt seeds.
+
+In particular, the following remain under `data/input/`:
+
+- category rules;
+- family members;
+- budget;
+- income.
+
+---
+
+## 11. Tests
+
+Tests belong under:
+
+    tests/
+
+Python tests should focus on ingestion, validation, configuration, canonicalization, and infrastructure behavior.
+
+dbt tests should focus on analytical model correctness and data quality.
+
+Tests must not require personal production data when fixtures or synthetic data can be used.
+
+---
+
+## 12. Documentation
+
+Project documentation belongs under:
+
+    docs/
+
+The authoritative documents include:
+
+- `business_requirements.md`;
+- `functional_requirements.md`;
+- `architecture.md`;
+- `data_model.md`.
+
+Implementation decisions must remain consistent with these documents.
+
+---
+
+## 13. Git Rules
+
+Git should contain:
+
+- source code;
+- tests;
+- documentation;
+- dbt models;
+- dbt tests;
+- data contracts;
+- `dim_category.csv`;
+- project configuration.
+
+Git must not contain:
+
+- raw bank files;
+- personal input files;
+- family member data;
+- category rules;
+- personal budget;
+- personal income;
+- DuckDB database;
+- secrets.
+
+The `.gitignore` file must enforce these boundaries.

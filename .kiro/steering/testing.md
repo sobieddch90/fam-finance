@@ -1,292 +1,548 @@
 # Fam-Finance — Testing Steering
 
-## Testing Philosophy
+## 1. Testing Philosophy
 
-Testing must provide confidence in:
+Testing is required to ensure that financial data is processed:
 
-- ingestion;
-- schema integrity;
-- database operations;
-- transformations;
-- classification;
-- data quality;
-- pipeline reproducibility.
+- correctly;
+- deterministically;
+- reproducibly;
+- safely;
+- without silent data corruption.
 
-Tests should prioritize business-critical behavior over implementation details.
+Because this is a personal finance system, incorrect transformations can directly affect financial decisions.
 
-## Test Structure
+Tests should prioritize correctness and data integrity over excessive test volume.
 
-Tests should be organized conceptually as:
+---
 
-```text
-tests/
-├── unit/
-├── integration/
-└── ...
-```
+## 2. Testing Layers
 
-Unit tests should validate isolated functions.
+Testing should exist at multiple levels:
 
-Integration tests should validate interactions between components such as:
+    Unit Tests
+        ↓
+    Integration Tests
+        ↓
+    dbt Data Tests
+        ↓
+    End-to-End Pipeline Validation
 
-```text
-Python → DuckDB
-DuckDB → dbt
-```
+Each layer should have a clear responsibility.
 
-## Python Unit Tests
+---
 
-Readers must be tested independently from the database.
+## 3. Unit Tests
 
-Tests should cover:
+Unit tests should validate isolated Python behavior.
 
-- valid input files;
-- expected columns;
-- data types;
-- empty files;
-- malformed files;
-- source-specific parsing;
-- expected normalization of technical fields.
+Important areas include:
 
-Reader tests should use controlled fixtures rather than personal financial files.
+- file discovery;
+- source identification;
+- source configuration;
+- CSV parsing;
+- XLSX parsing;
+- data-contract loading;
+- schema validation;
+- date parsing;
+- amount parsing;
+- canonicalization;
+- transaction fingerprint generation;
+- configuration handling.
 
-## Writer / Loader Tests
+Tests should use synthetic or minimal fixture data.
 
-Database loading tests should verify:
+---
 
-- tables are created correctly;
-- expected schemas exist;
-- rows are loaded;
-- repeated execution does not create unintended duplicates;
-- invalid data is rejected or handled explicitly;
-- connections are correctly managed.
+## 4. Reader Tests
 
-## DuckDB Tests
+Every supported format reader must have tests.
+
+For CSV readers, test:
+
+- valid CSV input;
+- required columns;
+- optional columns;
+- invalid columns;
+- malformed records;
+- date parsing;
+- amount parsing;
+- empty files where relevant.
+
+For XLSX readers, test:
+
+- valid workbook;
+- expected worksheet;
+- header row handling;
+- required columns;
+- date parsing;
+- amount parsing;
+- malformed structure.
+
+Do not require real personal bank files for reader unit tests.
+
+---
+
+## 5. Source Configuration Tests
+
+Source-specific configurations must be tested independently from the reader implementation.
+
+For example:
+
+    Generic XLSX Reader
+            +
+    BBVA Configuration
+
+and:
+
+    Generic CSV Reader
+            +
+    Revolut Configuration
+
+should be independently testable.
+
+Adding another institution using an existing format should primarily require configuration and corresponding configuration tests.
+
+---
+
+## 6. Data Contract Tests
+
+Each data contract must be validated.
+
+Initial contracts:
+
+    bbva.yaml
+    revolut.yaml
+    categories.yaml
+    budget.yaml
+    income.yaml
+    family_members.yaml
+    category_rules.yaml
 
 Tests should verify:
 
-- database path configuration;
-- database initialization;
-- connection handling;
-- table creation;
-- schema integrity;
-- expected persistence behavior.
+- contract can be loaded;
+- required fields are defined;
+- supported types are valid;
+- invalid input is rejected;
+- valid input is accepted;
+- contract changes do not silently break ingestion.
 
-Do not use the production personal database for automated tests.
+The tests must not contain real personal data.
 
-Tests should use temporary or isolated databases where practical.
+---
 
-## dbt Tests
+## 7. Validation Tests
 
-dbt tests should validate:
+Validation tests should explicitly cover common failures.
 
-- primary key uniqueness where applicable;
-- non-null required fields;
-- valid category references;
-- valid beneficiary references;
-- valid expense types;
-- valid need/want values;
-- valid review statuses;
-- absence of unexpected duplicates.
+Examples:
 
-## Category Tests
+- missing required column;
+- unexpected structure;
+- invalid date;
+- invalid amount;
+- invalid categorical value;
+- malformed record;
+- unsupported file format;
+- empty required field;
+- invalid configuration.
 
-`dim_category` must be validated as reference data.
+The expected behavior is explicit failure with a useful error message.
 
-Tests should verify:
+---
 
-- category identifiers are unique;
-- required category attributes are populated;
-- category values are valid;
-- expense type values are valid;
-- need/want values are valid;
-- inactive categories are handled correctly.
+## 8. Canonicalization Tests
 
-## Classification Tests
-
-Classification logic is business-critical.
-
-Tests should cover:
-
-### General Rules
-
-A transaction matching a general rule receives the expected:
-
-```text
-normalized_description
-category
-beneficiary
-```
-
-### Specific Rules
-
-A specific rule must override a general rule when both match.
+Canonicalization tests must verify that different source structures produce the expected common transaction representation.
 
 Example:
 
-```text
-General:
-Amazon → Shopping
+    BBVA XLSX
+        ↓
+    Canonical Transaction
 
-Specific:
-Amazon + date + amount → Shopping + Child 1
-```
+and:
 
-The specific rule must win.
+    Revolut CSV
+        ↓
+    Canonical Transaction
 
-### Default Classification
+should produce equivalent canonical field semantics where the underlying transaction information is equivalent.
 
-An unmatched transaction must become:
+---
 
-```text
-Category = Miscellaneous
-Beneficiary = Family
-Review Status = Needs Review
-```
+## 9. Transaction Identity Tests
 
-## Normalized Description Tests
-
-Tests should verify that equivalent merchant descriptions can resolve to the same normalized description.
-
-Example:
-
-```text
-MERCADONA GIRONA
-MERCADONA BARCELONA
-```
-
-should be able to resolve to:
-
-```text
-Mercadona
-```
-
-when configured by the rules.
-
-Normalization must occur before final classification.
-
-## Deduplication Tests
-
-Tests must verify that duplicate transactions are detected consistently.
-
-Test cases should include:
-
-- exact duplicates;
-- transactions with different source identifiers but identical fingerprint attributes;
-- legitimate similar transactions that must remain separate.
-
-The deduplication logic must be deterministic.
-
-## Beneficiary Tests
+Transaction fingerprint generation must be deterministic.
 
 Tests should verify:
 
-- specific beneficiary assignment;
-- Family default;
-- independence between category and beneficiary;
-- valid family member references.
+- identical relevant inputs produce identical fingerprints;
+- materially different inputs produce different fingerprints;
+- source/account information is incorporated where required;
+- the implementation does not rely on random values.
 
-Do not create category-specific beneficiary dimensions.
+---
 
-## Amount Tests
+## 10. Deduplication Tests
 
 Tests must verify:
 
-- source-specific signs are normalized;
-- analytical expense amounts are positive;
-- zero or invalid amounts are handled according to defined rules.
+- duplicate transactions are identified;
+- unique transactions remain;
+- deduplication is deterministic;
+- file ordering does not change the result;
+- legitimate similar transactions are not incorrectly removed where the identity rules distinguish them.
 
-## Mixed Purchase Tests
+---
 
-The initial implementation must not automatically split a transaction into multiple rows.
+## 11. Classification Tests
 
-Tests should verify that a mixed or ambiguous transaction remains at the transaction grain unless explicit future functionality is introduced.
+Classification is a critical business rule and must have extensive deterministic tests.
 
-## Budget Tests
+Tests should cover:
 
-Tests should verify:
+- general merchant rules;
+- contextual merchant rules;
+- specific transaction rules;
+- rule precedence;
+- date conditions;
+- amount conditions;
+- source conditions;
+- account conditions;
+- normalized description matching;
+- beneficiary assignment;
+- unmatched transactions.
 
-- budget records have valid categories;
-- periods are valid;
-- amounts are valid;
-- budget data can be joined to analytical category metadata;
-- budget and actual measures do not create unintended duplication.
+Expected unmatched result:
 
-## Mart Tests
+    Category = Miscellaneous
+    Beneficiary = Family
+    Review Status = Needs Review
 
-Marts must be tested at their defined grain.
+---
+
+## 12. Rule Precedence Tests
+
+Rule precedence must be explicitly tested.
+
+Example:
+
+    General Merchant Rule
+            ↓
+    Specific Merchant Rule
+            ↓
+    Specific Transaction Rule
+
+When multiple rules match the same transaction, the expected highest-priority rule must always win.
+
+Tests must prove that rule ordering is deterministic.
+
+---
+
+## 13. Description Normalization Tests
+
+Tests should verify that:
+
+    MERCADONA GIRONA
+    MERCADONA BARCELONA
+    MERCADONA ES
+
+can be normalized consistently when configured to do so.
+
+Tests should also verify:
+
+- descriptions without a matching normalization rule;
+- overlapping normalization rules;
+- priority between normalization rules;
+- interaction between normalization and classification.
+
+---
+
+## 14. Beneficiary Tests
+
+Tests must verify:
+
+- explicit beneficiary assignment;
+- Family default;
+- valid family member references;
+- invalid beneficiary references;
+- independence between category and beneficiary.
+
+For example:
+
+    Shopping + Child 1
+
+must be possible independently of the category's metadata.
+
+---
+
+## 15. Non-Expense Tests
+
+Tests must verify that non-expense movements are identified correctly.
+
+Examples:
+
+- own-account transfers;
+- internal movements;
+- debt principal repayments.
+
+These records must not incorrectly appear as household expenses.
+
+---
+
+## 16. Financial Goal Tests
+
+Tests must verify that:
+
+- Savings;
+- Investments;
+- Short-Term Goals
+
+remain analytically visible.
+
+They must retain:
+
+    Expense Type = Savings
+    Need / Want = Financial Goal
+
+They must not be incorrectly treated as ordinary consumption expenses.
+
+---
+
+## 17. Input Protection Tests
+
+Tests or repository checks should verify that protected data locations are not accidentally committed.
+
+Protected locations include:
+
+    data/raw/
+    data/input/
+    data/database/
+
+Sensitive configuration files must not be included in Git.
+
+The exact Git protection mechanism should be tested where practical.
+
+---
+
+## 18. DuckDB Integration Tests
+
+Integration tests should verify:
+
+- database creation;
+- connection handling;
+- table creation/loading;
+- loading canonical transaction data;
+- loading configuration inputs;
+- successful interaction between Python and DuckDB.
+
+Tests should use temporary databases or isolated test databases.
+
+Do not use the personal production database in automated tests.
+
+---
+
+## 19. dbt Tests
+
+dbt tests should validate analytical model integrity.
+
+Important checks include:
+
+- uniqueness;
+- not-null constraints;
+- accepted values;
+- referential integrity;
+- category validity;
+- beneficiary validity;
+- transaction identity uniqueness;
+- mart-level grain;
+- absence of unintended duplicate transactions.
+
+---
+
+## 20. Mart Tests
+
+The final marts should be tested according to their expected grain.
 
 ### `mart_expenses`
 
 Expected grain:
 
-```text
-One classified expense transaction
-```
+    One classified expense transaction
 
 Tests should verify:
 
-- no unintended duplicates;
-- valid categories;
-- valid beneficiaries;
+- transaction identity uniqueness;
+- valid category;
+- valid beneficiary;
+- valid review status;
 - positive expense amounts;
-- valid review status.
+- exclusion of non-expense movements.
 
 ### `mart_budget`
 
 Expected grain:
 
-```text
-One budget allocation for a category and period
-```
+    One budget allocation for a category and period
+
+Tests should verify:
+
+- valid category;
+- valid period;
+- appropriate budget grain;
+- no unintended duplication.
 
 ### `mart_income`
 
-Income must remain separate from expenses.
+Tests should verify:
+
+- valid income records;
+- correct dates/periods;
+- valid amounts;
+- appropriate grain.
 
 ### `mart_monthly_financials`
 
-Tests must verify that:
+Tests should verify:
 
-- income is not double-counted;
-- expenses are not double-counted;
-- savings/investments/short-term goals remain distinguishable;
-- budget values are not duplicated by joins.
+- no double-counting;
+- correct monthly aggregation;
+- correct relationship between income, expenses, financial goals, and budget.
 
-## Privacy Tests
+---
 
-Automated tests must never depend on real personal financial data.
+## 21. End-to-End Testing
 
-Test fixtures should use synthetic data.
+End-to-end testing should validate the complete pipeline:
 
-Personal files should remain outside the repository.
+    Input Files
+        ↓
+    Data Contract Validation
+        ↓
+    Reader
+        ↓
+    Source Configuration
+        ↓
+    Canonicalization
+        ↓
+    DuckDB
+        ↓
+    dbt Staging
+        ↓
+    dbt Intermediate
+        ↓
+    dbt Marts
 
-## Regression Testing
+The test should verify that representative synthetic inputs produce the expected analytical outputs.
 
-Every meaningful change to:
+---
 
-- readers;
-- writers;
-- schemas;
-- classification;
-- category rules interface;
-- dbt models;
-- marts
+## 22. Test Data
 
-should be followed by the relevant unit and integration tests.
+Tests should use:
 
-Classification changes should include regression tests for previously supported cases.
+- synthetic data;
+- minimal fixtures;
+- deterministic examples.
 
-## Required Validation
+Do not place personal financial data inside:
 
-Before considering an implementation complete, run:
+- test fixtures;
+- source code;
+- test snapshots;
+- repository examples.
 
-```text
-pytest
-ruff check .
-dbt test
-```
+Real personal files may be used manually for local validation but must not become automated test fixtures.
 
-When applicable, also execute the full local pipeline and validate that expected tables and marts are generated.
+---
 
-All existing tests must continue to pass unless a requirement explicitly changes the expected behavior.
+## 23. Regression Testing
+
+Every bug discovered in ingestion or transformation should result in a regression test when practical.
+
+Examples:
+
+- a new bank file structure;
+- a changed header position;
+- a new amount format;
+- a classification edge case;
+- a duplicate detection issue;
+- an incorrect rule precedence result.
+
+Regression tests should prevent previously fixed behavior from silently breaking.
+
+---
+
+## 24. Test Execution
+
+Before considering an implementation complete:
+
+1. Run Python unit tests.
+2. Run Python integration tests.
+3. Run Ruff.
+4. Run dbt tests when dbt models are involved.
+5. Run relevant end-to-end tests.
+6. Confirm no protected data has been introduced into Git.
+
+All tests must pass before merging implementation changes.
+
+---
+
+## 25. Kiro Implementation Testing Rules
+
+Kiro should:
+
+- create tests alongside new functionality;
+- prefer deterministic fixtures;
+- avoid relying on personal data;
+- test failure cases as well as successful cases;
+- preserve existing tests;
+- run the relevant test suite after changes;
+- avoid modifying tests merely to make implementation pass;
+- investigate failures rather than bypassing them.
+
+When implementing ingestion functionality, tests should be created for both:
+
+    Valid Input
+    Invalid Input
+
+---
+
+## 26. Testing Priorities
+
+When deciding what to test first, prioritize:
+
+1. Data-contract validation.
+2. File readers.
+3. Source configuration.
+4. Canonicalization.
+5. Transaction identity.
+6. Deduplication.
+7. Classification and rule precedence.
+8. Beneficiary assignment.
+9. Non-expense identification.
+10. dbt model integrity.
+11. Mart correctness.
+12. End-to-end pipeline behavior.
+
+Financial correctness is more important than achieving an arbitrary test coverage percentage.
+
+---
+
+## 27. Definition of Done
+
+An implementation is considered complete when:
+
+- relevant unit tests exist;
+- relevant integration tests exist;
+- invalid inputs are tested;
+- deterministic behavior is verified;
+- existing tests continue to pass;
+- Ruff passes;
+- dbt tests pass when applicable;
+- protected data remains outside Git;
+- the implementation follows the documented architecture;
+- no unnecessary architectural complexity has been introduced.

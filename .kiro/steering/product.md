@@ -1,180 +1,324 @@
 # Fam-Finance — Product Steering
 
-## Purpose
+## 1. Project Purpose
 
-Fam-Finance is a local personal and family finance analytics project.
+Fam-Finance is a local-first personal and family finance data pipeline.
 
-The system consolidates financial transactions, classifies expenses, compares spending against budget, tracks income and financial goal contributions, and provides analytical datasets for Tableau.
+The system consolidates heterogeneous financial data into reliable, business-ready analytical datasets for Tableau.
 
-The project is intended for practical household financial control.
+The primary objectives are:
 
-It is not intended to become:
+- consolidate financial transactions from multiple sources;
+- standardize heterogeneous input formats;
+- classify expenses deterministically;
+- compare actual spending against budget;
+- track income;
+- track savings, investments, and short-term financial goals;
+- analyze spending by category and beneficiary;
+- identify transactions requiring review;
+- preserve privacy by keeping personal financial data local.
 
-- a full accounting system;
-- a tax reporting system;
-- a complete cash-flow management system;
-- a financial forecasting platform;
-- a machine-learning classification system.
+The project is intended to provide practical financial analysis rather than become a full accounting system.
 
-## Core Business Goals
+---
 
-The system must allow the user to understand:
+## 2. Core Business Scope
 
-- how much the family spends;
-- where money is being spent;
-- whether spending is within budget;
-- which expenses are Fixed or Variable;
-- which expenses are Needs or Wants;
-- how much is allocated to Savings, Investments and Short-Term Goals;
-- how spending is distributed among family members;
-- which transactions require review.
+The system focuses on:
 
-## Expense Classification
+- household expense management;
+- budget monitoring;
+- income tracking;
+- financial goal tracking;
+- category analysis;
+- beneficiary analysis;
+- transaction review.
 
-Expenses use a controlled category taxonomy.
+The system does not aim to provide:
 
-Categories should remain sufficiently broad to be useful for budgeting and analysis without creating unnecessary fragmentation.
+- complete accounting;
+- tax accounting;
+- cash balance management;
+- physical cash reconciliation;
+- investment portfolio management;
+- automated financial advice.
 
-The category is the source of truth for:
+---
 
+## 3. Financial Sources
+
+Initial supported transaction sources:
+
+- BBVA;
+- Revolut;
+- manually registered cash expenses.
+
+The architecture must support adding future institutions such as:
+
+- N26;
+- MyInvestor;
+- Trade Republic;
+- other financial institutions.
+
+Adding a new institution should preferably require configuration rather than a new reader implementation when the source uses an already-supported file format.
+
+---
+
+## 4. Input Categories
+
+The project distinguishes between three types of data.
+
+### Transaction Sources
+
+Raw financial transaction files are stored under:
+
+    data/raw/YYYY-MM/
+
+These files represent imported source data and should remain immutable.
+
+### User-Managed Inputs
+
+User-managed configuration and financial data are stored under:
+
+    data/input/
+
+Expected files:
+
+    data/input/
+    ├── budget.csv
+    ├── income.csv
+    ├── family_members.csv
+    └── category_rules.csv
+
+These files contain personal or dynamic information and must remain local.
+
+### Version-Controlled Reference Data
+
+The stable category taxonomy is maintained as:
+
+    dbt/seeds/dim_category.csv
+
+`dim_category` is the only initial dbt seed.
+
+---
+
+## 5. Data Contracts
+
+The ingestion process uses explicit data contracts stored under:
+
+    data_contracts/
+
+Initial contracts:
+
+    data_contracts/
+    ├── bbva.yaml
+    ├── revolut.yaml
+    ├── categories.yaml
+    ├── budget.yaml
+    ├── income.yaml
+    ├── family_members.yaml
+    └── category_rules.yaml
+
+Contracts define the expected structure and validation requirements of input files.
+
+Data contracts must not contain personal transaction data.
+
+---
+
+## 6. Expense Classification
+
+Expense classification is deterministic and rule-based.
+
+The system uses:
+
+    category_rules
+
+for:
+
+- description normalization;
+- category assignment;
+- beneficiary assignment;
+- transaction-specific exceptions.
+
+Rule precedence must be deterministic.
+
+Expected precedence:
+
+    Specific transaction rule
+            ↓
+    Specific merchant / contextual rule
+            ↓
+    General merchant rule
+            ↓
+    Default classification
+
+If no rule matches:
+
+    Category = Miscellaneous
+    Beneficiary = Family
+    Review Status = Needs Review
+
+---
+
+## 7. Category Philosophy
+
+The category taxonomy must remain relatively small and meaningful.
+
+Do not create a new category for every merchant or transaction.
+
+Use:
+
+    dim_category
+
+as the single source of truth for:
+
+- category;
 - category group;
 - expense type;
-- need/want.
+- need/want;
+- active status.
 
-Individual transaction exceptions must be handled through protected classification rules rather than by creating new categories.
+Use `category_rules` for transaction-specific classification.
 
-## Financial Goals
+---
 
-The following remain valid categories:
+## 8. Beneficiary Philosophy
 
-- Savings
-- Investments
-- Short-Term Goals
+Beneficiary is independent from category.
 
-These represent monthly financial allocations and must remain visible in financial analysis.
-
-They are not ordinary consumption expenses.
-
-Their expected attributes are:
-
-```text
-Expense Type = Savings
-Need / Want = Financial Goal
-```
-
-## Beneficiary
-
-Beneficiary is an optional analytical dimension.
-
-It allows expenses to be associated with:
+Supported conceptual values include:
 
 - Family;
 - individual adults;
 - individual children.
 
-If an expense cannot reasonably be assigned to a specific individual, the beneficiary should default to:
+When a transaction cannot reasonably be attributed to a specific member:
 
-```text
-Family
-```
+    Beneficiary = Family
 
-Beneficiary must remain independent from category.
+The actual family member names and identifiers are protected local data.
 
-For example:
+---
 
-```text
-Shopping + Child 1
-Shopping + Adult 1
-Healthcare & Medicine + Family
-```
+## 9. Financial Goals
 
-## Classification Rules
+The system tracks:
 
-Classification must be deterministic and explainable.
+- Savings;
+- Investments;
+- Short-Term Goals.
 
-The protected `category_rules` input may contain rules for:
+These are financial allocations rather than ordinary consumption.
 
-- normalized description;
-- category;
-- beneficiary;
-- transaction-specific exceptions.
+Their analytical metadata is:
 
-Rules may use combinations of:
+    Expense Type = Savings
+    Need / Want = Financial Goal
 
-- date;
-- description;
-- normalized description;
-- amount;
-- account;
-- source.
+They must remain visible in financial analysis while remaining distinguishable from ordinary consumption expenses.
 
-Specific transaction rules must be able to override more general rules.
+---
 
-## Normalized Description
+## 10. Cash Philosophy
 
-The system must support normalized descriptions for merchants whose bank descriptions vary.
+Cash tracking is intentionally limited.
 
-Example:
+The system captures relevant cash expenses but does not track:
 
-```text
-MERCADONA GIRONA
-MERCADONA BARCELONA
-```
+- cash withdrawals;
+- cash balances;
+- physical cash;
+- withdrawal reconciliation.
 
-may normalize to:
+Cash expenses should enter the same canonical analytical transaction structure as bank expenses.
 
-```text
-Mercadona
-```
+---
 
-`normalized_description` is a transaction attribute.
+## 11. Mixed Purchases
 
-A separate merchant dimension is not required.
+The default analytical grain is one bank or cash transaction.
 
-## Mixed Purchases
+The system must not automatically split a single payment into multiple transactions.
 
-The default analytical grain is one financial transaction.
+Transaction-specific rules may identify the most appropriate category and beneficiary when enough information exists.
 
-A single payment may contain multiple conceptual purchases.
+Manual transaction splitting is outside the initial scope.
 
-The initial system must not automatically split such transactions.
+---
 
-When sufficient information exists, specific rules may classify the transaction using date, description and amount.
-
-If the transaction cannot be reliably classified, it should remain visible with:
-
-```text
-Category = Miscellaneous
-Beneficiary = Family
-Review Status = Needs Review
-```
-
-## Privacy
+## 12. Privacy
 
 Personal financial information must remain local.
 
-The following must not be committed to Git:
+Protected data includes:
 
-- raw financial files;
-- cash transaction data;
-- category rules;
-- family members;
+- raw bank files;
+- cash transaction inputs;
 - budget;
 - income;
+- family members;
+- category rules;
 - DuckDB database.
 
-The category taxonomy is reference data and may be version controlled as a dbt seed.
+These must not be committed to Git.
 
-## Design Philosophy
+The project should always prefer local processing over external data services.
 
-Prefer:
+---
 
-- simple solutions;
-- deterministic behavior;
-- explainable transformations;
-- local processing;
-- reproducibility;
+## 13. Architectural Boundaries
+
+Python is responsible for:
+
+- ingestion;
+- file discovery;
+- validation;
+- source configuration;
+- loading DuckDB;
+- orchestration.
+
+dbt is responsible for:
+
+- analytical transformations;
+- staging;
+- intermediate business logic;
+- marts.
+
+DuckDB is responsible for:
+
+- local analytical storage;
+- integration between Python and dbt.
+
+Tableau is responsible for:
+
+- visualization;
+- analysis;
+- dashboards.
+
+Do not move core business logic into Tableau.
+
+---
+
+## 14. Change Philosophy
+
+The project should prioritize:
+
+- simplicity;
 - maintainability;
-- clear separation of responsibilities.
+- deterministic behavior;
+- privacy;
+- testability;
+- practical financial value.
 
-Avoid unnecessary complexity unless it provides clear business value.
+Do not introduce additional technologies, layers, services, or abstractions unless they provide clear value.
+
+Architectural changes should be proposed before implementation when they affect the established project architecture.
+
+The authoritative project requirements are defined in:
+
+- `docs/business_requirements.md`;
+- `docs/functional_requirements.md`;
+- `docs/architecture.md`;
+- `docs/data_model.md`.
+
+Steering files guide implementation but must not contradict the authoritative documentation.
