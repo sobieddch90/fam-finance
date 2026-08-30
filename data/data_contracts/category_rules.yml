@@ -1,0 +1,134 @@
+# Category Rules Data Contract
+# Defines the expected structure for the transaction classification rules file
+
+dataset_id: category_rules
+dataset_type: managed_input
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+  required:
+    - source_name: "rule_id"
+      canonical_name: "rule_id"
+      data_type: "string"
+      description: "Unique rule identifier"
+
+    - source_name: "priority"
+      canonical_name: "priority"
+      data_type: "integer"
+      description: "Rule precedence. Lower number means higher priority."
+
+    - source_name: "action"
+      canonical_name: "action"
+      data_type: "string"
+      description: "Action to apply when the rule matches"
+
+    - source_name: "match_type"
+      canonical_name: "match_type"
+      data_type: "string"
+      description: "Matching operator applied to description_pattern"
+
+    - source_name: "active"
+      canonical_name: "active"
+      data_type: "boolean"
+      description: "Whether the rule is active"
+
+  optional:
+    - source_name: "date_from"
+      canonical_name: "date_from"
+      data_type: "date"
+      date_format: "%Y-%m-%d"
+      description: "Optional start date for rule applicability. Inclusive."
+
+    - source_name: "date_to"
+      canonical_name: "date_to"
+      data_type: "date"
+      date_format: "%Y-%m-%d"
+      description: "Optional end date for rule applicability. Inclusive."
+
+    - source_name: "description_pattern"
+      canonical_name: "description_pattern"
+      data_type: "string"
+      description: "Pattern to match against the transaction description"
+
+    - source_name: "amount_min"
+      canonical_name: "amount_min"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Optional minimum transaction amount"
+
+    - source_name: "amount_max"
+      canonical_name: "amount_max"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Optional maximum transaction amount"
+
+    - source_name: "account"
+      canonical_name: "account"
+      data_type: "string"
+      description: "Optional account filter"
+
+    - source_name: "source"
+      canonical_name: "source"
+      data_type: "string"
+      description: "Optional transaction source filter"
+
+    - source_name: "normalized_description"
+      canonical_name: "normalized_description"
+      data_type: "string"
+      description: "Normalized description value to assign when the rule matches"
+
+    - source_name: "category"
+      canonical_name: "category"
+      data_type: "string"
+      description: "Category name to assign when the rule matches"
+
+    - source_name: "member"
+      canonical_name: "member"
+      data_type: "string"
+      description: "Family member name to assign when the rule matches"
+
+    - source_name: "notes"
+      canonical_name: "notes"
+      data_type: "string"
+      description: "Optional notes"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1
+
+  required_fields_not_empty:
+    - "rule_id"
+    - "priority"
+    - "action"
+    - "match_type"
+    - "active"
+
+  unique_fields:
+    - "rule_id"
+
+  accepted_actions:
+    - "classify"
+    - "exclude"
+
+  accepted_match_types:
+    - "exact"
+    - "contains"
+    - "starts_with"
+    - "ends_with"
+    - "regex"
+
+  priority_validation:
+    min: 1
+    max: 9999
+
+  amount_validation:
+    min: 0

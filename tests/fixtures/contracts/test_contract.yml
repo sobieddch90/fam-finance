@@ -1,0 +1,28 @@
+# Test contract for unit testing
+dataset_id: test_contract
+dataset_type: test_type
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+  required:
+    - source_name: "id"
+      canonical_name: "identifier"
+      data_type: "string"
+    - source_name: "amount"
+      canonical_name: "amount"
+      data_type: "decimal"
+  optional:
+    - source_name: "notes"
+      canonical_name: "notes"
+      data_type: "string"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1

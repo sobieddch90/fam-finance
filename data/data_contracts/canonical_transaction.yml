@@ -1,0 +1,176 @@
+# Canonical Transaction Data Contract
+
+dataset_id: canonical_transactions
+dataset_type: canonical_transaction
+
+columns:
+
+  required:
+
+    - name: "transaction_id"
+      data_type: "string"
+      nullable: false
+      description: "Deterministic transaction identifier"
+
+    - name: "source"
+      data_type: "string"
+      nullable: false
+      description: "Transaction source"
+
+    - name: "account"
+      data_type: "string"
+      nullable: false
+      description: "Account identifier"
+
+    - name: "created_date"
+      data_type: "timestamp"
+      nullable: false
+      description: "Transaction creation date"
+
+    - name: "transaction_date"
+      data_type: "timestamp"
+      nullable: false
+      description: "Transaction date"
+
+    - name: "description"
+      data_type: "string"
+      nullable: false
+      description: "Transaction description"
+
+    - name: "amount"
+      data_type: "decimal"
+      nullable: false
+      precision: 15
+      scale: 2
+      description: "Transaction amount"
+
+    - name: "currency"
+      data_type: "string"
+      nullable: false
+      description: "Transaction currency"
+
+    - name: "source_file"
+      data_type: "string"
+      nullable: false
+      description: "Source file name"
+
+    - name: "source_period"
+      data_type: "string"
+      nullable: false
+      description: "Source file period"
+
+    - name: "ingestion_timestamp"
+      data_type: "timestamp"
+      nullable: false
+      description: "Ingestion timestamp"
+
+  optional:
+
+    - name: "transaction_type"
+      data_type: "string"
+      nullable: true
+      description: "Source transaction type"
+
+    - name: "state"
+      data_type: "string"
+      nullable: true
+      description: "Transaction state"
+
+    - name: "fee"
+      data_type: "decimal"
+      nullable: true
+      precision: 15
+      scale: 2
+      description: "Transaction fee"
+
+    - name: "notes"
+      data_type: "string"
+      nullable: true
+      description: "Transaction notes"
+
+    - name: "location"
+      data_type: "string"
+      nullable: true
+      description: "Transaction location"
+
+    - name: "product"
+      data_type: "string"
+      nullable: true
+      description: "Revolut product"
+
+    - name: "balance"
+      data_type: "decimal"
+      nullable: true
+      precision: 15
+      scale: 2
+      description: "Account balance"
+
+identity:
+
+  BBVA:
+    fields:
+      - "source"
+      - "account"
+      - "transaction_date"
+      - "description"
+      - "amount"
+      - "currency"
+
+  Revolut:
+    fields:
+      - "source"
+      - "account"
+      - "created_date"
+      - "description"
+      - "amount"
+      - "currency"
+
+  Cash:
+    fields:
+      - "source"
+      - "account"
+      - "transaction_date"
+      - "description"
+      - "amount"
+      - "currency"
+
+transaction_id:
+  algorithm: "sha256"
+  encoding: "hex"
+  source_fields:
+    BBVA:
+      - "source"
+      - "account"
+      - "transaction_date"
+      - "description"
+      - "amount"
+      - "currency"
+
+    Revolut:
+      - "source"
+      - "account"
+      - "created_date"
+      - "description"
+      - "amount"
+      - "currency"
+
+    Cash:
+      - "source"
+      - "account"
+      - "transaction_date"
+      - "description"
+      - "amount"
+      - "currency"
+
+validation:
+
+  required_sources:
+    - "BBVA"
+    - "Revolut"
+    - "Cash"
+
+  amount:
+    precision: 15
+    scale: 2
+
+  source_period_format: "YYYY-MM"

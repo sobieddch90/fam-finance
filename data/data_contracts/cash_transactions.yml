@@ -1,0 +1,69 @@
+# Cash Transaction Data Contract
+
+dataset_id: cash_transactions
+dataset_type: cash_transaction
+source: Cash
+
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+
+  required:
+
+    - source_name: "date"
+      canonical_name: "transaction_date"
+      data_type: "timestamp"
+      date_format: "%Y-%m-%d"
+      description: "Transaction date"
+
+    - source_name: "description"
+      canonical_name: "description"
+      data_type: "string"
+      description: "Transaction description"
+
+    - source_name: "amount"
+      canonical_name: "amount"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Transaction amount"
+
+    - source_name: "account"
+      canonical_name: "account"
+      data_type: "string"
+      description: "Account identifier"
+
+  optional:
+
+    - source_name: "notes"
+      canonical_name: "notes"
+      data_type: "string"
+      description: "Transaction notes"
+
+    - source_name: "location"
+      canonical_name: "location"
+      data_type: "string"
+      description: "Transaction location"
+
+identity_fields:
+  - "source"
+  - "account"
+  - "transaction_date"
+  - "description"
+  - "amount"
+  - "currency"
+
+validation:
+  allow_empty_file: true
+  min_rows: 0
+  max_description_length: 500
+
+  amount_validation:
+    min: 0

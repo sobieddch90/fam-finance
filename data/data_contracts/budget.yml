@@ -1,0 +1,56 @@
+# Budget Data Contract
+# Defines the expected structure for the budget input file
+
+dataset_id: budget
+dataset_type: managed_input
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+  required:
+    - source_name: "period"
+      canonical_name: "period"
+      data_type: "string"
+      description: "Budget period in YYYY-MM format"
+
+    - source_name: "category"
+      canonical_name: "category"
+      data_type: "string"
+      description: "Category name for the budget entry. Must match an active category."
+
+    - source_name: "budget_amount"
+      canonical_name: "budget_amount"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Budgeted amount for the category and period"
+
+  optional:
+    - source_name: "notes"
+      canonical_name: "notes"
+      data_type: "string"
+      description: "Optional notes"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1
+
+  period_format: "YYYY-MM"
+
+  required_fields_not_empty:
+    - "period"
+    - "category"
+    - "budget_amount"
+
+  unique_fields:
+    - "period"
+    - "category"
+
+  amount_validation:
+    min: 0

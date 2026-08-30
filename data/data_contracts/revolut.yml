@@ -1,0 +1,98 @@
+# Revolut Transaction Data Contract
+
+dataset_id: revolut
+dataset_type: bank_transaction
+source: Revolut
+
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+
+  required:
+
+    - source_name: "Type"
+      canonical_name: "transaction_type"
+      data_type: "string"
+      description: "Transaction type"
+
+    - source_name: "Started Date"
+      canonical_name: "created_date"
+      data_type: "timestamp"
+      date_format: "%Y-%m-%d %H:%M:%S"
+      description: "Transaction creation date"
+
+    - source_name: "Completed Date"
+      canonical_name: "transaction_date"
+      data_type: "timestamp"
+      date_format: "%Y-%m-%d %H:%M:%S"
+      description: "Transaction date"
+
+    - source_name: "Description"
+      canonical_name: "description"
+      data_type: "string"
+      description: "Transaction description"
+
+    - source_name: "Amount"
+      canonical_name: "amount"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Transaction amount"
+
+    - source_name: "Currency"
+      canonical_name: "currency"
+      data_type: "string"
+      description: "Transaction currency"
+
+    - source_name: "State"
+      canonical_name: "state"
+      data_type: "string"
+      description: "Transaction state"
+
+  optional:
+
+    - source_name: "Product"
+      canonical_name: "product"
+      data_type: "string"
+      description: "Revolut product"
+
+    - source_name: "Fee"
+      canonical_name: "fee"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Transaction fee"
+
+    - source_name: "Balance"
+      canonical_name: "balance"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Account balance"
+
+account_config:
+  account_field: null
+
+identity_fields:
+  - "source"
+  - "account"
+  - "created_date"
+  - "description"
+  - "amount"
+  - "currency"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1
+  max_description_length: 500
+
+  accepted_states:
+    - "COMPLETED"
+    - "PENDING"

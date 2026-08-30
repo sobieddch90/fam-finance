@@ -1,0 +1,74 @@
+# BBVA Bank Transaction Data Contract
+
+dataset_id: bbva
+dataset_type: bank_transaction
+source: BBVA
+
+file_format: excel
+file_extension: .xlsx
+
+excel_config:
+  worksheet: "Informe BBVA"
+  header_row: 4
+  skip_rows: 0
+
+columns:
+
+  required:
+
+    - source_name: "F.Valor"
+      canonical_name: "created_date"
+      data_type: "timestamp"
+      date_format: "%d/%m/%Y"
+      description: "Transaction creation date"
+
+    - source_name: "Fecha"
+      canonical_name: "transaction_date"
+      data_type: "timestamp"
+      date_format: "%d/%m/%Y"
+      description: "Transaction date"
+
+    - source_name: "Concepto"
+      canonical_name: "description"
+      data_type: "string"
+      description: "Transaction description"
+
+    - source_name: "Importe"
+      canonical_name: "amount"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Transaction amount"
+
+  optional:
+
+    - source_name: "Movimiento"
+      canonical_name: "transaction_type"
+      data_type: "string"
+      description: "Source transaction type"
+
+    - source_name: "Divisa"
+      canonical_name: "currency"
+      data_type: "string"
+      description: "Transaction currency"
+
+    - source_name: "Observaciones"
+      canonical_name: "notes"
+      data_type: "string"
+      description: "Transaction notes"
+
+account_config:
+  account_field: null
+
+identity_fields:
+  - "source"
+  - "account"
+  - "transaction_date"
+  - "description"
+  - "amount"
+  - "currency"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1
+  max_description_length: 500

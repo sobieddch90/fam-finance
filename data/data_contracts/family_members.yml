@@ -1,0 +1,55 @@
+# Family Members Data Contract
+# Defines the expected structure for the family members reference file
+
+dataset_id: family_members
+dataset_type: managed_input
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+  required:
+    - source_name: "member_id"
+      canonical_name: "member_id"
+      data_type: "string"
+      description: "Unique family member identifier"
+    
+    - source_name: "member_name"
+      canonical_name: "member_name"
+      data_type: "string"
+      description: "Family member name"
+    
+    - source_name: "member_type"
+      canonical_name: "member_type"
+      data_type: "string"
+      description: "Member type (e.g., Adult, Child, Family)"
+    
+    - source_name: "active"
+      canonical_name: "active"
+      data_type: "boolean"
+      description: "Whether the member is currently active"
+  
+  optional:
+    - source_name: "notes"
+      canonical_name: "notes"
+      data_type: "string"
+      description: "Optional notes"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1
+  unique_fields:
+    - "member_id"
+  accepted_member_types:
+    - "Adult"
+    - "Child"
+    - "Family"
+  required_members:
+    # Family should always exist as default beneficiary
+    - member_id: "FAMILY"
+      member_type: "Family"

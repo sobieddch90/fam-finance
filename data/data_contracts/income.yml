@@ -1,0 +1,56 @@
+# Income Data Contract
+# Defines the expected structure for the income input file
+
+dataset_id: income
+dataset_type: managed_input
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+  skip_rows: 0
+
+columns:
+  required:
+    - source_name: "date"
+      canonical_name: "income_date"
+      data_type: "date"
+      date_format: "%Y-%m-%d"
+      description: "Income date"
+
+    - source_name: "source"
+      canonical_name: "income_source"
+      data_type: "string"
+      description: "Income source or description"
+
+    - source_name: "amount"
+      canonical_name: "amount"
+      data_type: "decimal"
+      decimal_separator: "."
+      thousand_separator: ""
+      description: "Income amount"
+
+  optional:
+    - source_name: "notes"
+      canonical_name: "notes"
+      data_type: "string"
+      description: "Optional notes"
+
+    - source_name: "recipient"
+      canonical_name: "recipient"
+      data_type: "string"
+      description: "Family member receiving the income"
+
+validation:
+  allow_empty_file: false
+  min_rows: 1
+
+  required_fields_not_empty:
+    - "income_date"
+    - "income_source"
+    - "amount"
+
+  amount_validation:
+    min: 0
