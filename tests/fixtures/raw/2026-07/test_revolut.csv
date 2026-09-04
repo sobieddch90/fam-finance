@@ -1,0 +1,3 @@
+Type,Started Date,Completed Date,Description,Amount,Currency,State,Product,Fee,Balance
+CARD_PAYMENT,2026-07-15 09:30:00,2026-07-15 09:30:00,Test Coffee Shop,-3.50,EUR,COMPLETED,Current,0.00,500.00
+CARD_PAYMENT,2026-07-16 14:20:00,2026-07-16 14:20:00,Test Bookstore,-15.99,EUR,COMPLETED,Current,0.00,484.01

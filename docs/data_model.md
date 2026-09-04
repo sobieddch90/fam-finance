@@ -614,6 +614,8 @@ Complex classification logic should not be implemented in staging.
 
 # 18. Canonical Transaction Model
 
+The ingestion canonical transaction structure is defined by `data/data_contracts/canonical_transaction.yml`. That YAML contract is the source of truth for canonical field names, types, nullability, and deterministic `transaction_id` identity fields. Classification attributes (normalized description, category, beneficiary, review status) are applied later in dbt and are not part of this ingestion layer.
+
 After source standardization, bank and cash transactions should be represented using a common transaction structure.
 
 Conceptually:

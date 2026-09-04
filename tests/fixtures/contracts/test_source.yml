@@ -1,0 +1,38 @@
+# Test Source Contract
+# Used for testing generic canonicalization
+
+dataset_id: test_source
+dataset_type: test_data
+source: TestSource
+file_format: csv
+file_extension: .csv
+
+csv_config:
+  delimiter: ","
+  encoding: "utf-8"
+  header_row: 0
+
+columns:
+  required:
+    - source_name: id
+      canonical_name: entity_id
+      data_type: string
+      description: "Source ID"
+
+    - source_name: date
+      canonical_name: entity_date
+      data_type: timestamp
+      date_format: "%Y-%m-%d"
+      description: "Source date"
+
+    - source_name: value
+      canonical_name: entity_value
+      data_type: decimal
+      scale: 2
+      description: "Source value"
+
+  optional:
+    - source_name: note
+      canonical_name: entity_note
+      data_type: string
+      description: "Source note"

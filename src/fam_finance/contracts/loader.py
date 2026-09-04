@@ -111,7 +111,40 @@ class DataContract:
         Returns:
             True if this is a canonical contract, False if file-based.
         """
-        return self.dataset_type in ["canonical_transaction", "canonical"]
+        return str(self.dataset_type).startswith("canonical")
+
+    def get_section(self, key: str, default: Any = None) -> Any:
+        """Return a top-level contract section by key."""
+        return self._data.get(key, default)
+
+    @property
+    def transaction_id_config(self) -> dict[str, Any] | None:
+        """Return transaction_id configuration when present."""
+        config = self._data.get("transaction_id")
+        return config if isinstance(config, dict) else None
+
+    def get_field_names(self) -> list[str]:
+        """
+        Return field names in contract order.
+
+        Canonical contracts use `name`; source contracts use `canonical_name`.
+        """
+        names: list[str] = []
+        for column in self.all_columns:
+            name = column.get("name", column.get("canonical_name"))
+            if name is None:
+                raise ValueError(f"Column definition is missing a field name: {column}")
+            names.append(name)
+        return names
+
+    def get_column_definitions_by_name(self) -> dict[str, dict[str, Any]]:
+        """Map logical field names to their column definitions."""
+        definitions: dict[str, dict[str, Any]] = {}
+        for column in self.all_columns:
+            name = column.get("name", column.get("canonical_name"))
+            if name is not None:
+                definitions[name] = column
+        return definitions
 
     def get_required_source_columns(self) -> list[str]:
         """
@@ -142,7 +175,10 @@ class DataContract:
 
     def __repr__(self) -> str:
         """Return string representation of the contract."""
-        return f"DataContract(dataset_id='{self.dataset_id}', file_format='{self.file_format}')"
+        file_format = self._data.get("file_format")
+        if file_format:
+            return f"DataContract(dataset_id='{self.dataset_id}', file_format='{file_format}')"
+        return f"DataContract(dataset_id='{self.dataset_id}', dataset_type='{self.dataset_type}')"
 
 
 class ContractLoader:
@@ -209,10 +245,7 @@ class ContractLoader:
         # - Canonical/logical contracts do not require file_format and file_extension
 
         # Check if this is a canonical/logical contract
-        is_canonical = contract_data.get("dataset_type") in [
-            "canonical_transaction",
-            "canonical",
-        ]
+        is_canonical = str(contract_data.get("dataset_type", "")).startswith("canonical")
 
         if is_canonical:
             # Canonical contracts only require dataset_id and dataset_type

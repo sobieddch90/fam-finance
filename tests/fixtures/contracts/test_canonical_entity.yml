@@ -1,0 +1,39 @@
+# Test Canonical Entity Contract
+# Used for testing generic canonicalization without transaction-specific fields
+
+dataset_id: test_canonical_entity
+dataset_type: canonical_test
+
+columns:
+  required:
+    - name: entity_id
+      data_type: string
+      nullable: false
+      description: "Entity identifier"
+
+    - name: entity_date
+      data_type: timestamp
+      nullable: false
+      description: "Entity date"
+
+    - name: entity_value
+      data_type: decimal
+      nullable: false
+      precision: 15
+      scale: 2
+      description: "Entity value"
+
+  optional:
+    - name: entity_note
+      data_type: string
+      nullable: true
+      description: "Optional note"
+
+transaction_id:
+  algorithm: sha256
+  encoding: hex
+  source_fields:
+    TestSource:
+      - entity_id
+      - entity_date
+      - entity_value

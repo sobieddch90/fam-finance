@@ -18,7 +18,7 @@ columns:
   required:
 
     - source_name: "date"
-      canonical_name: "transaction_date"
+      canonical_name: "created_date"
       data_type: "timestamp"
       date_format: "%Y-%m-%d"
       description: "Transaction date"
@@ -55,7 +55,7 @@ columns:
 identity_fields:
   - "source"
   - "account"
-  - "transaction_date"
+  - "created_date"
   - "description"
   - "amount"
   - "currency"

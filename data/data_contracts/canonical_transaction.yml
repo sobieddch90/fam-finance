@@ -29,7 +29,7 @@ columns:
 
     - name: "transaction_date"
       data_type: "timestamp"
-      nullable: false
+      nullable: true
       description: "Transaction date"
 
     - name: "description"
@@ -98,13 +98,6 @@ columns:
       nullable: true
       description: "Revolut product"
 
-    - name: "balance"
-      data_type: "decimal"
-      nullable: true
-      precision: 15
-      scale: 2
-      description: "Account balance"
-
 identity:
 
   BBVA:
@@ -141,7 +134,7 @@ transaction_id:
     BBVA:
       - "source"
       - "account"
-      - "transaction_date"
+      - "created_date"
       - "description"
       - "amount"
       - "currency"
@@ -157,7 +150,7 @@ transaction_id:
     Cash:
       - "source"
       - "account"
-      - "transaction_date"
+      - "created_date"
       - "description"
       - "amount"
       - "currency"
