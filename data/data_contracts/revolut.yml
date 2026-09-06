@@ -1,7 +1,7 @@
 # Revolut Transaction Data Contract
 
 dataset_id: revolut
-dataset_type: bank_transaction
+dataset_type: transaction
 source: Revolut
 
 file_format: csv
@@ -44,6 +44,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Transaction amount"
 
     - source_name: "Currency"
@@ -68,6 +70,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Transaction fee"
 
     - source_name: "Balance"

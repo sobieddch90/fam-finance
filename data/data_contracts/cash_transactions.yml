@@ -1,7 +1,7 @@
 # Cash Transaction Data Contract
 
 dataset_id: cash_transactions
-dataset_type: cash_transaction
+dataset_type: transaction
 source: Cash
 
 file_format: csv
@@ -33,6 +33,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Transaction amount"
 
     - source_name: "account"

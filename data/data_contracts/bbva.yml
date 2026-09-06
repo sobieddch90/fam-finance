@@ -1,7 +1,7 @@
 # BBVA Bank Transaction Data Contract
 
 dataset_id: bbva
-dataset_type: bank_transaction
+dataset_type: transaction
 source: BBVA
 
 file_format: excel
@@ -38,6 +38,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Transaction amount"
 
   optional:
@@ -63,7 +65,7 @@ account_config:
 identity_fields:
   - "source"
   - "account"
-  - "transaction_date"
+  - "created_date"
   - "description"
   - "amount"
   - "currency"

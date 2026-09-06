@@ -34,6 +34,7 @@ def get_connection(database_path: Path | None = None) -> duckdb.DuckDBPyConnecti
     Args:
         database_path: Optional path to the database file.
                       If None, uses the default path from configuration.
+                      Can also be a string (e.g., ":memory:" for in-memory database).
 
     Returns:
         duckdb.DuckDBPyConnection: An active DuckDB connection.
@@ -41,10 +42,29 @@ def get_connection(database_path: Path | None = None) -> duckdb.DuckDBPyConnecti
     if database_path is None:
         database_path = get_database_path()
 
-    # Ensure the database directory exists
-    init_database(database_path)
+    # Ensure the database directory exists (skip for special paths like :memory:)
+    if isinstance(database_path, Path):
+        init_database(database_path)
+        connection = duckdb.connect(str(database_path))
+    else:
+        # Handle string paths (e.g., :memory:)
+        connection = duckdb.connect(database_path)
 
-    # Open or create the database
-    connection = duckdb.connect(str(database_path))
+    # Initialize database schemas
+    _init_schemas(connection)
 
     return connection
+
+
+def _init_schemas(connection: duckdb.DuckDBPyConnection) -> None:
+    """
+    Initialize database schemas.
+
+    Creates the required schemas if they do not exist.
+    This operation is idempotent.
+
+    Args:
+        connection: Active DuckDB connection.
+    """
+    connection.execute("CREATE SCHEMA IF NOT EXISTS raw")
+    connection.execute("CREATE SCHEMA IF NOT EXISTS metadata")

@@ -2,7 +2,7 @@
 # Defines the expected structure for the income input file
 
 dataset_id: income
-dataset_type: managed_input
+dataset_type: input
 file_format: csv
 file_extension: .csv
 
@@ -30,6 +30,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Income amount"
 
   optional:

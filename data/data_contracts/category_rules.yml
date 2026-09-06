@@ -2,7 +2,7 @@
 # Defines the expected structure for the transaction classification rules file
 
 dataset_id: category_rules
-dataset_type: managed_input
+dataset_type: input
 file_format: csv
 file_extension: .csv
 
@@ -62,6 +62,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Optional minimum transaction amount"
 
     - source_name: "amount_max"
@@ -69,6 +71,8 @@ columns:
       data_type: "decimal"
       decimal_separator: "."
       thousand_separator: ""
+      precision: 15
+      scale: 2
       description: "Optional maximum transaction amount"
 
     - source_name: "account"
