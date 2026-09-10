@@ -22,7 +22,7 @@ def test_workspace(tmp_path):
     contracts_dir.mkdir(parents=True)
 
     # Create a test CSV file in raw
-    csv_file = raw_dir / "test_transactions.csv"
+    csv_file = raw_dir / "TestBank-test-202608-1.csv"
     csv_file.write_text(
         "date,description,amount\n2026-08-01,Test,100.50\n2026-08-02,Test2,200.00\n"
     )
@@ -74,7 +74,7 @@ def test_end_to_end_raw_file_workflow(test_workspace):
 
     assert len(raw_files) == 1
     discovered_file = raw_files[0]
-    assert discovered_file.file_name == "test_transactions"
+    assert discovered_file.file_name == "TestBank-test-202608-1"
     assert discovered_file.period == "2026-08"
 
     # Step 2: Load contract
@@ -142,7 +142,7 @@ def test_workflow_with_excel_file(tmp_path):
     raw_dir.mkdir(parents=True)
 
     # Create Excel file
-    excel_file = raw_dir / "test_excel.xlsx"
+    excel_file = raw_dir / "TestBank-test-202608-1.xlsx"
     data = {"id": [1, 2], "amount": [100.0, 200.0], "description": ["Test1", "Test2"]}
     pd.DataFrame(data).to_excel(excel_file, index=False, engine="openpyxl")
 

@@ -37,11 +37,6 @@ columns:
       scale: 2
       description: "Transaction amount"
 
-    - source_name: "account"
-      canonical_name: "account"
-      data_type: "string"
-      description: "Account identifier"
-
   optional:
 
     - source_name: "notes"

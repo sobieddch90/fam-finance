@@ -118,6 +118,60 @@ def test_validate_unique_fields_with_duplicates(validator, test_contract):
     assert "duplicate values" in str(exc_info.value)
     assert "unique field 'id'" in str(exc_info.value)
 
+def test_validate_unique_together_no_duplicates(validator, test_contract):
+    """validate_unique_fields accepts unique composite values."""
+    df = pd.DataFrame(
+        {
+            "period": ["2026-09", "2026-09", "2026-10"],
+            "category": ["Rent", "Groceries", "Rent"],
+            "amount": [970, 600, 970],
+        }
+    )
+
+    test_contract._data["validation"]["unique_together"] = [["period", "category"]]
+
+    # Should not raise
+    validator.validate_unique_fields(Path("test.csv"), test_contract, df)
+
+
+def test_validate_unique_together_with_duplicates(validator, test_contract):
+    """validate_unique_fields raises error for duplicate composite values."""
+    df = pd.DataFrame(
+        {
+            "period": ["2026-09", "2026-09", "2026-09"],
+            "category": ["Rent", "Groceries", "Rent"],
+            "amount": [970, 600, 950],
+        }
+    )
+
+    test_contract._data["validation"]["unique_together"] = [["period", "category"]]
+
+    with pytest.raises(ValidationError) as exc_info:
+        validator.validate_unique_fields(Path("test.csv"), test_contract, df)
+
+    assert "duplicate combinations" in str(exc_info.value)
+    assert "period" in str(exc_info.value)
+    assert "category" in str(exc_info.value)
+
+
+def test_validate_unique_together_allows_repeated_individual_fields(
+    validator, test_contract
+):
+    """validate_unique_together allows repeated values in individual fields."""
+    df = pd.DataFrame(
+        {
+            "period": ["2026-09", "2026-09", "2026-09"],
+            "category": ["Rent", "Groceries", "Utilities"],
+            "amount": [970, 600, 200],
+        }
+    )
+
+    test_contract._data["validation"]["unique_together"] = [["period", "category"]]
+
+    # Both period and multiple categories repeat/are unique independently,
+    # but every period/category combination is unique.
+    validator.validate_unique_fields(Path("test.csv"), test_contract, df)
+
 
 def test_validate_accepted_values_valid(validator):
     """validate_accepted_values accepts valid values."""

@@ -36,16 +36,6 @@ class TestSourceResolution:
         assert contract.source == "Revolut"
         assert contract.dataset_id == "revolut"
 
-    def test_resolve_cash_from_filename(self):
-        """Cash contract is resolved from filename containing 'cash'."""
-        loader = ContractLoader()
-        file_path = Path("data/input/cash_transactions.csv")
-        
-        contract = _resolve_source_contract(file_path, loader)
-        
-        assert contract.source == "Cash"
-        assert contract.dataset_id == "cash_transactions"
-
     def test_resolve_case_insensitive(self):
         """Source resolution is case-insensitive."""
         loader = ContractLoader()

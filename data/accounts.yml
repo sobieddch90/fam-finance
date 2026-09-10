@@ -1,0 +1,18 @@
+accounts:
+  - id: personA
+    sources:
+      - BBVA
+      - Revolut
+
+  - id: personB
+    sources:
+      - BBVA
+
+  - id: joint
+    sources:
+      - BBVA
+      - Revolut
+
+  - id: cash
+    sources:
+      - Cash

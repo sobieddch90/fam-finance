@@ -87,7 +87,7 @@ class InputValidator:
             )
 
     def validate_unique_fields(
-        self, file_path: Path, contract: DataContract, df: pd.DataFrame
+            self, file_path: Path, contract: DataContract, df: pd.DataFrame
     ) -> None:
         """
         Validate uniqueness constraints defined in the contract.
@@ -100,7 +100,10 @@ class InputValidator:
         Raises:
             ValidationError: If uniqueness constraints are violated.
         """
-        unique_fields = contract.validation.get("unique_fields", [])
+        validation = contract.validation
+
+        # Validate individual field uniqueness.
+        unique_fields = validation.get("unique_fields", [])
 
         for field in unique_fields:
             if field in df.columns:
@@ -112,6 +115,23 @@ class InputValidator:
                         f"{duplicate_values[:5]}... "
                         f"Contract: {contract.dataset_id}"
                     )
+
+        # Validate composite uniqueness constraints.
+        unique_together = validation.get("unique_together", [])
+
+        for fields in unique_together:
+            missing_fields = [field for field in fields if field not in df.columns]
+            if missing_fields:
+                continue
+
+            duplicates = df.duplicated(subset=fields)
+            if duplicates.any():
+                duplicate_values = df.loc[duplicates, fields].drop_duplicates()
+                raise ValidationError(
+                    f"File {file_path.name} has duplicate combinations in unique fields "
+                    f"{fields}: {duplicate_values.head(5).to_dict('records')}... "
+                    f"Contract: {contract.dataset_id}"
+                )
 
     def validate_accepted_values(
         self, file_path: Path, contract: DataContract, df: pd.DataFrame

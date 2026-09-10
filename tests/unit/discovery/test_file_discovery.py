@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from fam_finance.discovery import DiscoveredFile, FileDiscovery
 
 
@@ -37,8 +39,8 @@ def test_discover_raw_files_with_valid_period(tmp_path):
     period_dir = tmp_path / "data" / "raw" / "2026-08"
     period_dir.mkdir(parents=True)
 
-    (period_dir / "test1.csv").touch()
-    (period_dir / "test2.xlsx").touch()
+    (period_dir / "BBVA-personA-202608-1.csv").touch()
+    (period_dir / "Revolut-joint-202608-2.xlsx").touch()
     (period_dir / "readme.txt").touch()  # Should be ignored
 
     discovery = FileDiscovery(tmp_path)
@@ -48,6 +50,10 @@ def test_discover_raw_files_with_valid_period(tmp_path):
     assert all(isinstance(f, DiscoveredFile) for f in files)
     assert all(f.file_type == "raw_transaction" for f in files)
     assert all(f.period == "2026-08" for f in files)
+    assert [(file.source, file.account, file.filename_period, file.sequence) for file in files] == [
+        ("BBVA", "personA", "202608", 1),
+        ("Revolut", "joint", "202608", 2),
+    ]
 
 
 def test_discover_raw_files_specific_period(tmp_path):
@@ -58,15 +64,15 @@ def test_discover_raw_files_specific_period(tmp_path):
     period1.mkdir(parents=True)
     period2.mkdir(parents=True)
 
-    (period1 / "file1.csv").touch()
-    (period2 / "file2.csv").touch()
+    (period1 / "BBVA-personA-202607-1.csv").touch()
+    (period2 / "BBVA-joint-202608-1.csv").touch()
 
     discovery = FileDiscovery(tmp_path)
     files = discovery.discover_raw_files(period="2026-08")
 
     assert len(files) == 1
     assert files[0].period == "2026-08"
-    assert files[0].file_name == "file2"
+    assert files[0].file_name == "BBVA-joint-202608-1"
 
 
 def test_discover_raw_files_ignores_invalid_period_directories(tmp_path):
@@ -79,7 +85,7 @@ def test_discover_raw_files_ignores_invalid_period_directories(tmp_path):
     (raw_dir / "2026-13").mkdir()  # Invalid month
     (raw_dir / "26-08").mkdir()  # Invalid format
 
-    (raw_dir / "2026-08" / "file.csv").touch()
+    (raw_dir / "2026-08" / "BBVA-personA-202608-1.csv").touch()
     (raw_dir / "invalid" / "file.csv").touch()
 
     discovery = FileDiscovery(tmp_path)
@@ -87,6 +93,84 @@ def test_discover_raw_files_ignores_invalid_period_directories(tmp_path):
 
     assert len(files) == 1
     assert files[0].period == "2026-08"
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "BBVA-personA.xlsx",
+        "BBVA-personA-2026-1.xlsx",
+        "BBVA-personA-202607.xlsx",
+        "BBVA-personA-202607-abc.xlsx",
+    ],
+)
+def test_discover_raw_files_rejects_invalid_filename_structure(tmp_path, filename):
+    """Raw transaction filenames must follow the structural convention."""
+    period_dir = tmp_path / "data" / "raw" / "2026-07"
+    period_dir.mkdir(parents=True)
+    (period_dir / filename).touch()
+
+    with pytest.raises(ValueError, match="Invalid transaction filename"):
+        FileDiscovery(tmp_path).discover_raw_files("2026-07")
+
+
+@pytest.mark.parametrize(
+    "filename",
+    ["BBVA-personA-202600-1.xlsx", "BBVA-personA-202613-1.xlsx"],
+)
+def test_discover_raw_files_rejects_invalid_filename_period(tmp_path, filename):
+    """Raw filename periods must use a valid YYYYMM value."""
+    period_dir = tmp_path / "data" / "raw" / "2026-07"
+    period_dir.mkdir(parents=True)
+    (period_dir / filename).touch()
+
+    with pytest.raises(ValueError, match="Invalid transaction filename period"):
+        FileDiscovery(tmp_path).discover_raw_files("2026-07")
+
+
+def test_discover_raw_files_preserves_filename_period_without_matching_directory(tmp_path):
+    """Filename periods are metadata and need not match the input directory period."""
+    period_dir = tmp_path / "data" / "raw" / "2026-07"
+    period_dir.mkdir(parents=True)
+    (period_dir / "BBVA-joint-202606-1.xlsx").touch()
+
+    files = FileDiscovery(tmp_path).discover_raw_files("2026-07")
+
+    assert len(files) == 1
+    assert files[0].period == "2026-07"
+    assert files[0].filename_period == "202606"
+
+
+def test_discover_raw_files_returns_all_accounts_for_requested_period(tmp_path):
+    """Every structurally valid transaction file in the requested directory is returned."""
+    period_dir = tmp_path / "data" / "raw" / "2026-07"
+    period_dir.mkdir(parents=True)
+    for filename in [
+        "BBVA-personA-202607-1.xlsx",
+        "BBVA-personB-202607-1.xlsx",
+        "BBVA-joint-202607-1.xlsx",
+    ]:
+        (period_dir / filename).touch()
+
+    files = FileDiscovery(tmp_path).discover_raw_files("2026-07")
+
+    assert len(files) == 3
+    assert {file.account for file in files} == {"personA", "personB", "joint"}
+
+
+def test_discover_cash_remains_annual_and_unparsed(tmp_path):
+    """Cash discovery retains its existing annual filename convention."""
+    cash_dir = tmp_path / "data" / "raw" / "cash"
+    cash_dir.mkdir(parents=True)
+    (cash_dir / "2026.csv").touch()
+
+    file = FileDiscovery(tmp_path).discover_cash(2026)
+
+    assert file is not None
+    assert file.period == "2026"
+    assert file.file_name == "2026"
+    assert file.source is None
+    assert file.account is None
 
 
 def test_discover_managed_input_file_not_found(tmp_path):
@@ -113,6 +197,8 @@ def test_discover_managed_input_file_found(tmp_path):
     assert result.file_type == "managed_input"
     assert result.file_name == "budget"
     assert result.period is None
+    assert result.source is None
+    assert result.account is None
 
 
 def test_discover_managed_input_tries_multiple_extensions(tmp_path):
@@ -213,3 +299,7 @@ def test_discovered_file_dataclass():
     assert file.period == "2026-08"
     assert file.file_extension == ".csv"
     assert file.file_name == "test_file"
+    assert file.source is None
+    assert file.account is None
+    assert file.filename_period is None
+    assert file.sequence is None

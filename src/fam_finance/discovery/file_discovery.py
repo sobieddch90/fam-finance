@@ -1,5 +1,6 @@
 """File discovery for raw transaction files and managed inputs."""
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,10 @@ class DiscoveredFile:
         period: Period directory for raw files (e.g., '2026-08'), None for managed inputs.
         file_extension: File extension (e.g., '.xlsx', '.csv').
         file_name: Name of the file without extension.
+        source: Source parsed from a transaction filename, if applicable.
+        account: Account parsed from a transaction filename, if applicable.
+        filename_period: Descriptive YYYYMM period parsed from a transaction filename.
+        sequence: Sequence parsed from a transaction filename.
     """
 
     file_path: Path
@@ -24,13 +29,19 @@ class DiscoveredFile:
     period: str | None
     file_extension: str
     file_name: str
+    source: str | None = None
+    account: str | None = None
+    filename_period: str | None = None
+    sequence: int | None = None
 
     def __repr__(self) -> str:
         """Return string representation of discovered file."""
         period_str = f", period={self.period}" if self.period else ""
+        source_str = f", source={self.source}" if self.source else ""
+        account_str = f", account={self.account}" if self.account else ""
         return (
             f"DiscoveredFile(file_name='{self.file_name}', "
-            f"file_type='{self.file_type}'{period_str}, "
+            f"file_type='{self.file_type}'{period_str}{source_str}{account_str}, "
             f"extension='{self.file_extension}')"
         )
 
@@ -43,6 +54,11 @@ class FileDiscovery:
     SUPPORTED_EXTENSIONS = {".csv", ".xlsx"}
     RAW_DIR = "data/raw"
     INPUT_DIR = "data/input"
+    CASH_DIR = "data/raw/cash"
+    _TRANSACTION_FILENAME_PATTERN = re.compile(
+        r"^(?P<source>[^-]+)-(?P<account>[^-]+)-(?P<period>\d{6})-"
+        r"(?P<sequence>[1-9]\d*)$"
+    )
 
     def __init__(self, project_root: Path | None = None) -> None:
         """
@@ -57,6 +73,7 @@ class FileDiscovery:
         self.project_root = project_root
         self.raw_dir = project_root / self.RAW_DIR
         self.input_dir = project_root / self.INPUT_DIR
+        self.cash_dir = project_root / self.CASH_DIR
 
     def discover_raw_files(self, period: str | None = None) -> list[DiscoveredFile]:
         """
@@ -90,6 +107,9 @@ class FileDiscovery:
             # Find all supported files in the period directory
             for file_path in period_dir.iterdir():
                 if file_path.is_file() and file_path.suffix in self.SUPPORTED_EXTENSIONS:
+                    source, account, filename_period, sequence = self._parse_transaction_filename(
+                        file_path
+                    )
                     discovered_files.append(
                         DiscoveredFile(
                             file_path=file_path,
@@ -97,6 +117,10 @@ class FileDiscovery:
                             period=period_name,
                             file_extension=file_path.suffix,
                             file_name=file_path.stem,
+                            source=source,
+                            account=account,
+                            filename_period=filename_period,
+                            sequence=sequence,
                         )
                     )
 
@@ -155,6 +179,33 @@ class FileDiscovery:
 
         return sorted(discovered_files, key=lambda f: f.file_name)
 
+    def discover_cash(self, year: int) -> DiscoveredFile | None:
+        """
+        Discover Cash file for a specific year.
+
+        Args:
+            year: Year to discover (e.g., 2026).
+
+        Returns:
+            DiscoveredFile if found, None otherwise.
+        """
+        if not self.cash_dir.exists():
+            return None
+
+        # Try each supported extension
+        for ext in self.SUPPORTED_EXTENSIONS:
+            file_path = self.cash_dir / f"{year}{ext}"
+            if file_path.exists() and file_path.is_file():
+                return DiscoveredFile(
+                    file_path=file_path,
+                    file_type="raw_transaction",
+                    period=str(year),  # Use year as period for Cash
+                    file_extension=ext,
+                    file_name=str(year),
+                )
+
+        return None
+
     def list_periods(self) -> list[str]:
         """
         List all available periods in the raw directory.
@@ -198,3 +249,29 @@ class FileDiscovery:
             return 2000 <= year <= 2100 and 1 <= month <= 12
         except ValueError:
             return False
+
+    @classmethod
+    def _parse_transaction_filename(cls, file_path: Path) -> tuple[str, str, str, int]:
+        """Parse a source transaction filename without validating business rules."""
+        match = cls._TRANSACTION_FILENAME_PATTERN.fullmatch(file_path.stem)
+        if match is None:
+            raise ValueError(
+                f"Invalid transaction filename '{file_path.name}'. Expected "
+                "<source>-<account>-<YYYYMM>-<sequence>.<extension>."
+            )
+
+        filename_period = match.group("period")
+        year = int(filename_period[:4])
+        month = int(filename_period[4:])
+        if not 2000 <= year <= 2100 or not 1 <= month <= 12:
+            raise ValueError(
+                f"Invalid transaction filename period '{filename_period}' in "
+                f"'{file_path.name}'. Expected a valid YYYYMM value."
+            )
+
+        return (
+            match.group("source"),
+            match.group("account"),
+            filename_period,
+            int(match.group("sequence")),
+        )

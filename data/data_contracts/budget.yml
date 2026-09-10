@@ -50,9 +50,8 @@ validation:
     - "category"
     - "budget_amount"
 
-  unique_fields:
-    - "period"
-    - "category"
+  unique_together:
+    - [ "period", "category" ]
 
   amount_validation:
     min: 0

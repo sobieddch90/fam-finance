@@ -130,7 +130,6 @@ def test_cash_canonicalization(canonicalizer, cash_contract):
             "date": ["2026-07-15"],
             "description": ["Corner bakery"],
             "amount": ["8.00"],
-            "account": ["cash-wallet"],
             "notes": ["paid in coins"],
             "location": ["Test City"],
         }
@@ -139,7 +138,7 @@ def test_cash_canonicalization(canonicalizer, cash_contract):
     result = canonicalizer.canonicalize(
         df,
         cash_contract,
-        _metadata(account="ignored-metadata-account", source_file="cash.csv"),
+        _metadata(account="cash-wallet", source_file="cash.csv")
     )
     row = result.iloc[0]
 
@@ -150,6 +149,8 @@ def test_cash_canonicalization(canonicalizer, cash_contract):
     assert row["notes"] == "paid in coins"
     assert row["location"] == "Test City"
     assert row["currency"] == "EUR"
+    assert row["created_date"] == datetime(2026, 7, 15, 0, 0, 0)
+    assert row["transaction_date"] == datetime(2026, 7, 15, 0, 0, 0)
 
 
 def test_deterministic_bbva_transaction_id(canonicalizer, bbva_contract):
@@ -197,11 +198,14 @@ def test_deterministic_cash_transaction_id(canonicalizer, cash_contract):
         {
             "date": ["2026-07-15"],
             "description": ["Corner bakery"],
-            "amount": ["8.00"],
-            "account": ["cash-wallet"],
+            "amount": ["8.00"]
         }
     )
-    result = canonicalizer.canonicalize(df, cash_contract, _metadata())
+    result = canonicalizer.canonicalize(
+        df,
+        cash_contract,
+        _metadata(account="cash-wallet"),
+    )
     expected = _expected_id(
         ["Cash", "cash-wallet", "2026-07-15T00:00:00", "Corner bakery", "8.00", "EUR"]
     )
@@ -261,8 +265,8 @@ def test_bbva_date_becomes_timestamp(canonicalizer, bbva_contract):
     assert result.iloc[0]["created_date"].second == 0
 
 
-def test_cash_date_populates_created_date_only(canonicalizer, cash_contract):
-    """Cash date maps to created_date; transaction_date remains null."""
+def test_cash_date_populates_both_canonical_date_fields(canonicalizer, cash_contract):
+    """Cash uses its source date for both canonical date fields."""
     df = pd.DataFrame(
         {
             "date": ["2026-07-15"],
@@ -273,7 +277,7 @@ def test_cash_date_populates_created_date_only(canonicalizer, cash_contract):
     )
     result = canonicalizer.canonicalize(df, cash_contract, _metadata())
     assert result.iloc[0]["created_date"] == datetime(2026, 7, 15, 0, 0, 0)
-    assert result.iloc[0]["transaction_date"] is None  # Cash has no separate transaction_date
+    assert result.iloc[0]["transaction_date"] == datetime(2026, 7, 15, 0, 0, 0)
 
 
 def test_source_metadata_is_populated(canonicalizer, bbva_contract):
@@ -289,14 +293,14 @@ def test_source_metadata_is_populated(canonicalizer, bbva_contract):
     )
     metadata = _metadata(
         account="joint",
-        source_file="/absolute/path/BBVA-sobiedd-202607-1.xlsx",
+        source_file="/absolute/path/BBVA-personA-202607-1.xlsx",
         source_period="2026-07",
         ingestion_timestamp=INGESTION_TS,
     )
     result = canonicalizer.canonicalize(df, bbva_contract, metadata)
     row = result.iloc[0]
     assert row["account"] == "joint"
-    assert row["source_file"] == "BBVA-sobiedd-202607-1.xlsx"
+    assert row["source_file"] == "BBVA-personA-202607-1.xlsx"
     assert row["source_period"] == "2026-07"
     assert row["ingestion_timestamp"] == INGESTION_TS
 
@@ -570,21 +574,3 @@ def test_metadata_fallback_when_source_missing(canonicalizer, bbva_contract):
     # Verify fallback values were used
     assert result.iloc[0]["account"] == "fallback-account"
     assert result.iloc[0]["currency"] == "EUR"
-
-
-def test_no_metadata_fallback_when_source_provides(canonicalizer, cash_contract):
-    """Source values are used when present; metadata is ignored."""
-    df = pd.DataFrame(
-        {
-            "date": ["2026-07-15"],
-            "description": ["Test"],
-            "amount": ["10.00"],
-            "account": ["source-account"],  # Provided by source
-        }
-    )
-
-    metadata = _metadata(account="ignored-account", currency="EUR")
-    result = canonicalizer.canonicalize(df, cash_contract, metadata)
-
-    # Source value should be used, not metadata
-    assert result.iloc[0]["account"] == "source-account"

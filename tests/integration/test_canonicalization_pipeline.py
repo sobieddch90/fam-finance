@@ -127,9 +127,9 @@ def test_cash_complete_pipeline(fixtures_dir):
     assert isinstance(row["transaction_id"], str)
     assert len(row["transaction_id"]) == 64
     
-    # Verify Cash-specific behavior: created_date is set, transaction_date is None
+    # Verify Cash uses one source date for both canonical date fields
     assert isinstance(row["created_date"], datetime)
-    assert row["transaction_date"] is None
+    assert row["transaction_date"] == row["created_date"]
     
     # Verify transaction data
     assert row["description"] == "Test Bakery"

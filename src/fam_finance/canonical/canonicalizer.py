@@ -87,6 +87,9 @@ class Canonicalizer:
         # Map source columns to canonical fields
         mapped = self._map_source_row(row, source_contract)
 
+        # Cash records use one source date for both canonical date fields.
+        self._apply_source_date_defaults(mapped, source_contract)
+
         # Apply metadata fallback for specific fields
         mapped = self._apply_metadata_fallback(mapped, metadata)
 
@@ -120,6 +123,19 @@ class Canonicalizer:
 
         return mapped
 
+    def _apply_source_date_defaults(
+        self,
+        mapped: dict[str, Any],
+        source_contract: DataContract,
+    ) -> None:
+        """Apply source date semantics that cannot be expressed as one-to-one mappings."""
+        if (
+            source_contract.source == "Cash"
+            and "transaction_date" in self._field_metadata
+            and is_missing(mapped.get("transaction_date"))
+        ):
+            mapped["transaction_date"] = mapped.get("created_date")
+
     def _apply_metadata_fallback(
         self,
         mapped: dict[str, Any],
@@ -131,9 +147,8 @@ class Canonicalizer:
         Account and currency use source value if present, otherwise metadata.
         """
         # Account: source > metadata
-        if "account" in self._field_metadata:
-            if is_missing(mapped.get("account")):
-                mapped["account"] = metadata.account
+        if is_missing(mapped.get("account")):
+            mapped["account"] = metadata.account
 
         # Currency: source > metadata
         if "currency" in self._field_metadata:

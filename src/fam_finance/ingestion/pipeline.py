@@ -35,31 +35,74 @@ def ingest_file(
     """
     file_path = Path(file_path)
 
-    # 1. Resolve source contract from filename
+    # Resolve source contract from filename
     loader = ContractLoader()
     source_contract = _resolve_source_contract(file_path, loader)
 
-    # 2. Load canonical contract
+    # Delegate to contract-based ingestion
+    return ingest_file_with_contract(
+        file_path,
+        source_contract,
+        account,
+        currency,
+    )
+
+
+def ingest_file_with_contract(
+    file_path: Path,
+    contract: DataContract,
+    account: str,
+    currency: str = "EUR",
+    source_period: str | None = None,
+) -> pd.DataFrame:
+    """
+    Process a file through canonicalization with an explicitly provided contract.
+
+    This function allows the orchestrator to provide the already-resolved contract
+    rather than inferring it from the filename.
+
+    Args:
+        file_path: Path to source file.
+        contract: Data contract to use for processing.
+        account: Account identifier (required, must be explicitly provided).
+        currency: Default currency for transactions (default: "EUR").
+        source_period: Optional explicit source period. If None, extracted from path.
+
+    Returns:
+        Canonical transaction DataFrame.
+
+    Raises:
+        FileNotFoundError: If file or contracts cannot be found.
+        ValidationError: If file validation fails.
+    """
+    file_path = Path(file_path)
+
+    # 1. Load canonical contract
     canonical_contract = load_canonical_contract()
 
-    # 3. Select reader based on contract
-    reader = _get_reader(source_contract)
+    # 2. Select reader based on contract
+    reader = _get_reader(contract)
 
-    # 4. Read file
-    df = reader.read(file_path, source_contract)
+    # 3. Read file
+    df = reader.read(file_path, contract)
 
-    # 5. Validate
+    # 4. Validate
     validator = InputValidator()
-    validator.validate_all(file_path, source_contract, df)
+    validator.validate_all(file_path, contract, df)
 
-    # 6. Create ingestion metadata
-    metadata = _create_metadata(file_path, account, currency)
+    # 5. Create ingestion metadata
+    metadata = _create_metadata(
+        file_path,
+        account,
+        currency,
+        source_period=source_period,
+    )
 
-    # 7. Canonicalize
+    # 6. Canonicalize
     canonicalizer = Canonicalizer(canonical_contract)
     canonical_df = canonicalizer.canonicalize(
         df,
-        source_contract,
+        contract,
         metadata,
     )
 
@@ -144,6 +187,7 @@ def _create_metadata(
     file_path: Path,
     account: str,
     currency: str,
+    source_period: str | None = None,
 ) -> IngestionMetadata:
     """
     Create ingestion metadata for canonicalization.
@@ -152,14 +196,17 @@ def _create_metadata(
         file_path: Path to source file.
         account: Account identifier.
         currency: Currency code.
+        source_period: Optional explicit source period. If None, extracted from path.
 
     Returns:
         IngestionMetadata instance.
     """
+    period = source_period if source_period is not None else _extract_period(file_path)
+
     return IngestionMetadata(
         account=account,
         source_file=str(file_path),
-        source_period=_extract_period(file_path),
+        source_period=period,
         ingestion_timestamp=datetime.now(),
         currency=currency,
     )
