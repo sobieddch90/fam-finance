@@ -1,0 +1,20 @@
+name: 'fam_finance'
+version: '1.0.0'
+
+profile: 'fam_finance'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+models:
+  fam_finance:
+    staging:
+      +materialized: view
+
+    intermediate:
+      +materialized: view
+
+    marts:
+      +materialized: table

@@ -68,3 +68,7 @@ data/database/*
 
 tmp/
 outputs/
+
+# dbt generated files
+dbt/logs/
+dbt/target/
