@@ -20,7 +20,7 @@ columns:
       date_format: "%Y-%m-%d"
       description: "Income date"
 
-    - source_name: "source"
+    - source_name: "income_source"
       canonical_name: "income_source"
       data_type: "string"
       description: "Income source or description"
