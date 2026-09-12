@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: "Raw data ingested by the Fam-Finance Python pipeline."
+
+    tables:
+      - name: transactions
+        description: "Canonical financial transactions."
+
+      - name: budget
+        description: "Monthly family budget."
+
+      - name: income
+        description: "Monthly family income."
+
+      - name: category_rules
+        description: "Rules used to categorize transactions."
+
+      - name: family_members
+        description: "Family member reference data."
