@@ -1,0 +1,23 @@
+category,category_group,expense_type,need_want
+Rent,Housing,Fixed,Need
+Groceries,Food,Variable,Need
+Utilities & Connectivity,Household & Utilities,Fixed,Need
+Subscriptions,Lifestyle & Entertainment,Fixed,Want
+Education,Family & Children,Fixed,Need
+Childcare,Family & Children,Fixed,Need
+Children Activities,Family & Children,Variable,Want
+Health Insurance,Health,Fixed,Need
+Healthcare & Medicine,Health,Variable,Need
+Car Fixed Costs,Transportation,Fixed,Need
+Fuel,Transportation,Variable,Need
+Car Maintenance,Transportation,Variable,Need
+Public & Other Transport,Transportation,Variable,Need
+Entertainment,Lifestyle & Entertainment,Variable,Want
+Shopping,Shopping,Variable,Want
+Travel,Travel,Variable,Want
+Gifts,Other Expenses,Variable,Want
+Administrative & Procedures,Other Expenses,Variable,Need
+Miscellaneous,Other Expenses,Variable,Need
+Investments,Financial Goals,Savings,Not Applicable
+Savings,Financial Goals,Savings,Not Applicable
+Short-Term Goals,Financial Goals,Savings,Not Applicable

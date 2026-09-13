@@ -8,6 +8,11 @@ seed-paths: ["seeds"]
 test-paths: ["tests"]
 macro-paths: ["macros"]
 
+
+seeds:
+  fam_finance:
+    +schema: seed
+
 models:
   fam_finance:
     staging:

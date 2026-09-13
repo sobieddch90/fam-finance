@@ -1,0 +1,241 @@
+version: 2
+
+models:
+
+  - name: stg_transactions
+    description: "Cleaned transaction data from the raw transactions source."
+
+    columns:
+      - name: transaction_id
+        description: "Unique identifier of the transaction."
+        tests:
+          - not_null
+          - unique
+
+      - name: source
+        description: "Source system of the transaction."
+        tests:
+          - not_null
+
+      - name: account
+        description: "Account associated with the transaction."
+        tests:
+          - not_null
+
+      - name: created_at
+        description: "Timestamp when the transaction record was created."
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: "Date when the transaction occurred."
+
+      - name: transaction_type
+        description: "Source transaction type before business normalization."
+
+      - name: description
+        description: "Cleaned transaction description."
+        tests:
+          - not_null
+
+      - name: amount
+        description: "Transaction amount preserving the original sign."
+        tests:
+          - not_null
+
+      - name: fee
+        description: "Transaction fee. Null fees are represented as zero."
+
+      - name: currency
+        description: "Normalized currency code."
+        tests:
+          - not_null
+
+      - name: notes
+        description: "Additional transaction notes."
+
+      - name: state
+        description: "Source transaction state."
+
+      - name: product
+        description: "Source product associated with the transaction."
+
+      - name: location
+        description: "Transaction location when available."
+
+      - name: source_period
+        description: "Period associated with the ingested source file."
+        tests:
+          - not_null
+
+      - name: source_file
+        description: "Source file from which the transaction was ingested."
+        tests:
+          - not_null
+
+      - name: ingested_at
+        description: "Timestamp when the transaction was ingested."
+        tests:
+          - not_null
+
+
+  - name: stg_budget
+    description: "Cleaned monthly family budget data."
+
+    columns:
+      - name: period
+        description: "Budget period."
+        tests:
+          - not_null
+
+      - name: category
+        description: "Budget category."
+        tests:
+          - not_null
+
+      - name: budget_amount
+        description: "Budgeted amount for the category."
+        tests:
+          - not_null
+
+      - name: notes
+        description: "Additional budget notes."
+
+
+  - name: stg_income
+    description: "Cleaned family income records."
+
+    columns:
+      - name: income_date
+        description: "Date associated with the income."
+        tests:
+          - not_null
+
+      - name: income_source
+        description: "Source of the income."
+        tests:
+          - not_null
+
+      - name: amount
+        description: "Income amount."
+        tests:
+          - not_null
+
+      - name: notes
+        description: "Additional income notes."
+
+      - name: recipient
+        description: "Family member receiving the income."
+
+
+  - name: stg_category_rules
+    description: "Cleaned transaction categorization rules."
+
+    columns:
+      - name: rule_id
+        description: "Unique identifier of the categorization rule."
+        tests:
+          - not_null
+          - unique
+
+      - name: priority
+        description: "Priority used to determine rule evaluation order."
+        tests:
+          - not_null
+
+      - name: action
+        description: "Action performed when the rule matches."
+        tests:
+          - not_null
+
+      - name: match_type
+        description: "Type of matching logic used by the rule."
+        tests:
+          - not_null
+
+      - name: date_from
+        description: "Start date from which the rule is applicable."
+
+      - name: date_to
+        description: "End date until which the rule is applicable."
+
+      - name: pattern
+        description: "Pattern used to match transaction descriptions."
+
+      - name: amount_min
+        description: "Minimum transaction amount applicable to the rule."
+
+      - name: amount_max
+        description: "Maximum transaction amount applicable to the rule."
+
+      - name: category
+        description: "Category assigned when the rule matches."
+
+      - name: normalized_description
+        description: "Normalized description assigned when the rule matches."
+
+      - name: family_member
+        description: "Family member assigned when the rule matches."
+
+      - name: account
+        description: "Account restriction for the rule."
+
+      - name: source
+        description: "Transaction source restriction for the rule."
+
+      - name: notes
+        description: "Additional rule notes."
+
+
+  - name: stg_family_members
+    description: "Cleaned family member reference data."
+
+    columns:
+      - name: member_id
+        description: "Unique identifier of the family member."
+        tests:
+          - not_null
+          - unique
+
+      - name: member_name
+        description: "Name of the family member."
+        tests:
+          - not_null
+          - unique
+
+      - name: member_type
+        description: "Type of family member."
+
+      - name: active
+        description: "Indicates whether the family member is currently active."
+        tests:
+          - not_null
+
+      - name: notes
+        description: "Additional family member notes."
+
+
+  - name: stg_categories
+    description: "Cleaned category reference data from the dbt seed."
+
+    columns:
+      - name: category
+        description: "Category name."
+        tests:
+          - not_null
+          - unique
+
+      - name: category_group
+        description: "High-level category group."
+        tests:
+          - not_null
+
+      - name: expense_type
+        description: "Expense classification: Fixed, Variable, or Savings."
+        tests:
+          - not_null
+
+      - name: need_want
+        description: "Need or Want classification. Savings categories are not applicable."
+        tests:
+          - not_null
