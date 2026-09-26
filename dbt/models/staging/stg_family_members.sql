@@ -4,6 +4,5 @@ SELECT
         TRIM(member_type) AS member_type,
         active,
         TRIM(notes) AS notes
-
 FROM
         {{ source('raw', 'family_members') }}

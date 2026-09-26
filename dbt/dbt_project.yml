@@ -8,7 +8,6 @@ seed-paths: ["seeds"]
 test-paths: ["tests"]
 macro-paths: ["macros"]
 
-
 seeds:
   fam_finance:
     +schema: seed
@@ -16,10 +15,13 @@ seeds:
 models:
   fam_finance:
     staging:
+      +schema: staging
       +materialized: view
 
     intermediate:
+      +schema: intermediate
       +materialized: view
 
     marts:
+      +schema: marts
       +materialized: table

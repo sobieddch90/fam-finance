@@ -16,6 +16,5 @@ SELECT
         TRIM(source_period) AS source_period,
         TRIM(source_file) AS source_file,
         ingestion_timestamp AS ingested_at
-
 FROM
         {{ source('raw', 'transactions') }}

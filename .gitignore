@@ -70,5 +70,6 @@ tmp/
 outputs/
 
 # dbt generated files
+logs/
 dbt/logs/
 dbt/target/

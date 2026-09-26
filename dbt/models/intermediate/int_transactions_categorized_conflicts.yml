@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: int_transactions_categorized_conflicts
+    description: "Diagnostic view identifying transactions whose historical categorization differs from the result produced by the current active category rules."
+
+    columns:
+      - name: transaction_id
+        description: "Unique identifier of the transaction with a categorization conflict."
+        tests:
+          - not_null
+          - unique
+
+      - name: stored_category_rule_id
+        description: "Categorization rule identifier stored when the transaction was categorized."
+
+      - name: current_category_rule_id
+        description: "Categorization rule that currently has the highest priority match."
+
+      - name: conflict_type
+        description: "Type of categorization conflict."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - new_classification
+                - rule_no_longer_matches
+                - reclassification
+                - rule_updated
+
+      - name: stored_categorization_status
+        description: "Historical categorization status stored for the transaction."
+
+      - name: current_categorization_status
+        description: "Categorization status produced by the current active rules."
+
+      - name: stored_is_excluded
+        description: "Historical exclusion status stored for the transaction."
+
+      - name: current_is_excluded
+        description: "Exclusion status produced by the current active rules."
+
+      - name: stored_category
+        description: "Historical category stored for the transaction."
+
+      - name: current_category
+        description: "Category produced by the current active rules."
+
+      - name: stored_categorization_description
+        description: "Historical categorization description stored for the transaction."
+
+      - name: current_categorization_description
+        description: "Categorization description produced by the current active rules."
+
+      - name: stored_family_member
+        description: "Historical family member assignment."
+
+      - name: current_family_member
+        description: "Family member assignment produced by the current active rules."
+
+      - name: current_category_rule_priority
+        description: "Priority of the currently selected category rule."
+
+      - name: current_category_rule_notes
+        description: "Notes associated with the currently selected category rule."

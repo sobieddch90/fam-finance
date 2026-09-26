@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: int_transactions_categorized
+    description: "Normalized transactions with persisted rule-based categorization."
+
+    columns:
+      - name: transaction_id
+        description: "Unique identifier of the transaction."
+        tests:
+          - not_null
+          - unique
+
+      - name: account
+        description: "Account associated with the transaction."
+        tests:
+          - not_null
+
+      - name: source
+        description: "Original transaction source."
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: "Normalized transaction date."
+        tests:
+          - not_null
+
+      - name: transaction_direction
+        description: "Economic direction of the transaction."
+        tests:
+          - not_null
+
+      - name: transaction_type
+        description: "Standardized transaction type."
+        tests:
+          - not_null
+
+      - name: description
+        description: "Normalized transaction description."
+        tests:
+          - not_null
+
+      - name: amount
+        description: "Transaction amount normalized to a positive value."
+        tests:
+          - not_null
+
+      - name: currency
+        description: "Normalized ISO currency code."
+        tests:
+          - not_null
+
+      - name: state
+        description: "Original transaction state provided by the source system."
+
+      - name: product
+        description: "Original product information provided by the source system."
+
+      - name: location
+        description: "Original location information provided by the source system."
+
+      - name: notes
+        description: "Additional transaction notes."
+
+      - name: source_period
+        description: "Period associated with the source file."
+        tests:
+          - not_null
+
+      - name: source_file
+        description: "Source file from which the transaction was ingested."
+        tests:
+          - not_null
+
+      - name: created_at
+        description: "Timestamp when the transaction record was created."
+        tests:
+          - not_null
+
+      - name: ingested_at
+        description: "Timestamp when the transaction was ingested into the raw layer."
+        tests:
+          - not_null
+
+      - name: is_excluded
+        description: "Whether the transaction is excluded from categorization."
+
+      - name: category
+        description: "Category assigned by the selected categorization rule."
+
+      - name: categorization_description
+        description: "Description value assigned by the selected categorization rule."
+
+      - name: family_member
+        description: "Family member assigned by the selected categorization rule."
+
+      - name: category_rule_id
+        description: "Identifier of the categorization rule that was selected."
+
+      - name: categorization_status
+        description: "Categorization status: classified, excluded, or uncategorized."
+        tests:
+          - accepted_values:
+              values:
+                - classified
+                - excluded
+                - uncategorized
+
+      - name: category_rule_priority
+        description: "Priority of the categorization rule selected for the transaction."
+
+      - name: category_rule_notes
+        description: "Notes associated with the categorization rule."

@@ -1,0 +1,66 @@
+version: 2
+models:
+  - name: int_transactions_normalized
+    description: "Normalized transaction data with standardized transaction types, directions, dates, amounts and source attributes."
+    columns:
+      - name: transaction_id
+        description: "Unique identifier of the transaction."
+        tests:
+          - not_null
+          - unique
+      - name: account
+        description: "Account associated with the transaction."
+        tests:
+          - not_null
+      - name: source
+        description: "Original transaction source."
+        tests:
+          - not_null
+      - name: transaction_date
+        description: "Normalized transaction date, falling back to created_at when the source transaction date is missing."
+        tests:
+          - not_null
+      - name: transaction_direction
+        description: "Economic direction of the transaction."
+        tests:
+          - not_null
+      - name: transaction_type
+        description: "Standardized transaction type across source systems."
+        tests:
+          - not_null
+      - name: description
+        description: "Normalized transaction description."
+        tests:
+          - not_null
+      - name: amount
+        description: "Transaction amount normalized to a positive value."
+        tests:
+          - not_null
+      - name: currency
+        description: "Normalized ISO currency code."
+        tests:
+          - not_null
+      - name: state
+        description: "Original transaction state provided by the source system."
+      - name: product
+        description: "Original product information provided by the source system."
+      - name: location
+        description: "Original location information provided by the source system."
+      - name: notes
+        description: "Additional transaction notes."
+      - name: source_period
+        description: "Period associated with the source file."
+        tests:
+          - not_null
+      - name: source_file
+        description: "Source file from which the transaction was ingested."
+        tests:
+          - not_null
+      - name: created_at
+        description: "Timestamp when the transaction record was created."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "Timestamp when the transaction was ingested into the raw layer."
+        tests:
+          - not_null

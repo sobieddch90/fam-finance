@@ -29,15 +29,20 @@ columns:
       data_type: "string"
       description: "Action to apply when the rule matches"
 
+    - source_name: "active"
+      canonical_name: "active"
+      data_type: "boolean"
+      description: "Whether the rule is active"
+
     - source_name: "match_type"
       canonical_name: "match_type"
       data_type: "string"
       description: "Matching operator applied to description_pattern"
 
-    - source_name: "active"
-      canonical_name: "active"
-      data_type: "boolean"
-      description: "Whether the rule is active"
+    - source_name: "description_pattern"
+      canonical_name: "description_pattern"
+      data_type: "string"
+      description: "Pattern to match against the transaction description"
 
   optional:
     - source_name: "date_from"
@@ -51,11 +56,6 @@ columns:
       data_type: "date"
       date_format: "%Y-%m-%d"
       description: "Optional end date for rule applicability. Inclusive."
-
-    - source_name: "description_pattern"
-      canonical_name: "description_pattern"
-      data_type: "string"
-      description: "Pattern to match against the transaction description"
 
     - source_name: "amount_min"
       canonical_name: "amount_min"
@@ -85,18 +85,18 @@ columns:
       data_type: "string"
       description: "Optional transaction source filter"
 
-    - source_name: "normalized_description"
-      canonical_name: "normalized_description"
-      data_type: "string"
-      description: "Normalized description value to assign when the rule matches"
-
     - source_name: "category"
       canonical_name: "category"
       data_type: "string"
       description: "Category name to assign when the rule matches"
 
-    - source_name: "member"
-      canonical_name: "member"
+    - source_name: "categorization_description"
+      canonical_name: "categorization_description"
+      data_type: "string"
+      description: "Categorization description value to assign when the rule matches"
+
+    - source_name: "family_member"
+      canonical_name: "family_member"
       data_type: "string"
       description: "Family member name to assign when the rule matches"
 

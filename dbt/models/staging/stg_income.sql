@@ -4,6 +4,5 @@ SELECT
         amount,
         TRIM(notes) AS notes,
         TRIM(recipient) AS recipient
-
 FROM
         {{ source('raw', 'income') }}
