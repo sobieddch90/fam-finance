@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: fct_transactions
+    description: Financial transaction fact containing all transactions available in the
+      finance model. Each row represents one individual financial transaction,
+      including classified, uncategorized, and excluded transactions.
+
+    columns:
+      - name: transaction_id
+        description: Unique identifier of the financial transaction.
+        tests:
+          - not_null
+          - unique
+
+      - name: transaction_date
+        description: Date on which the financial transaction occurred.
+        tests:
+          - not_null
+
+      - name: transaction_direction
+        description: Direction of the transaction, indicating whether money entered or left the account.
+
+      - name: transaction_type
+        description: Type of financial transaction.
+
+      - name: description
+        description: Original transaction description provided by the financial institution.
+
+      - name: amount
+        description: Transaction amount in EUR.
+        tests:
+          - not_null
+
+      - name: currency
+        description: Currency of the transaction amount.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - EUR
+
+      - name: state
+        description: Transaction state provided by the source system.
+
+      - name: product
+        description: Financial product associated with the transaction, when available.
+
+      - name: location
+        description: Location associated with the transaction, when available.
+
+      - name: notes
+        description: Additional notes associated with the transaction.
+
+      - name: source_period
+        description: Reporting or statement period associated with the source file.
+
+      - name: source_file
+        description: Original source file from which the transaction was loaded.
+
+      - name: created_at
+        description: Timestamp associated with creation of the transaction record.
+
+      - name: ingested_at
+        description: Timestamp indicating when the transaction was ingested into the finance data platform.
+
+      - name: is_excluded
+        description: Indicates whether the transaction has been excluded from expense categorization and reporting calculations.
+        tests:
+          - not_null
+
+      - name: category
+        description: Expense category assigned to the transaction. NULL when the transaction is not classified or does not have an applicable category.
+
+      - name: category_group
+        description: Higher-level grouping associated with the transaction category.
+
+      - name: expense_type
+        description: Expense type associated with the transaction category.
+
+      - name: need_want
+        description: Classification indicating whether the transaction category represents a need or a want.
+
+      - name: categorization_description
+        description: Description associated with the categorization rule applied to the transaction.
+
+      - name: family_member
+        description: Family member associated with the transaction according to the categorization rules. NULL when no family member is assigned.
+
+      - name: account
+        description: Financial account associated with the transaction.
+        tests:
+          - not_null
+
+      - name: source
+        description: Original financial data source from which the transaction was
+          ingested.
+        tests:
+          - not_null
+
+      - name: category_rule_id
+        description: Identifier of the categorization rule applied to the transaction.
+
+      - name: categorization_status
+        description: Status describing the result of the transaction categorization process.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - classified
+                  - uncategorized
+                  - excluded
+
+      - name: category_rule_priority
+        description: Priority of the categorization rule applied to the transaction.
+
+      - name: category_rule_notes
+        description: Notes associated with the categorization rule applied to the transaction.

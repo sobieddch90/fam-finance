@@ -54,6 +54,7 @@ conflicts AS (
             LEFT JOIN current_rules AS r
                 ON t.transaction_id = r.transaction_id
 )
+
 SELECT
         transaction_id,
         stored_category_rule_id,

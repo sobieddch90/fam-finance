@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: fct_monthly_financial_summary
+    description: Monthly financial summary combining household income, expenses, categorization status, and budget information.
+      Each row represents one reporting month.
+
+    columns:
+      - name: month
+        description: First day of the month representing the reporting period.
+        tests:
+          - not_null
+          - unique
+
+      - name: total_income
+        description: Total income recorded during the month.
+        tests:
+          - not_null
+
+      - name: total_expenses
+        description: Total non-excluded expenses recorded during the month, including both classified and uncategorized expenses.
+        tests:
+          - not_null
+
+      - name: classified_expenses
+        description: Total non-excluded expenses classified into an expense category
+          during the month.
+        tests:
+          - not_null
+
+      - name: uncategorized_expenses
+        description: Total non-excluded expenses that could not be assigned to an expense category during the month.
+        tests:
+          - not_null
+
+      - name: total_budget
+        description: Total budget defined for the month across all budgeted categories.
+        tests:
+          - not_null
+
+      - name: budget_variance
+        description: Difference between total budget and classified expenses.
+          Positive values indicate remaining budget, while negative values
+          indicate that classified expenses exceeded the budget.
+        tests:
+          - not_null
+
+      - name: budget_consumption_percentage
+        description: Percentage of the total budget consumed by classified expenses.
+          NULL when the total budget is zero.
+
+      - name: net_cash_flow
+        description: Net monthly cash flow calculated as total income minus total non-excluded expenses.
+        tests:
+          - not_null

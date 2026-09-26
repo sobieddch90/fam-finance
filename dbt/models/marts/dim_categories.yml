@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: dim_categories
+    description: >
+      Dimension of expense categories used throughout the family finance reporting model. Each row represents one unique expense category.
+
+    columns:
+      - name: category
+        description: Unique expense category name.
+        tests:
+          - not_null
+          - unique
+
+      - name: category_group
+        description: Higher-level grouping of the expense category.
+        tests:
+          - not_null
+
+      - name: expense_type
+        description: Type of expense associated with the category.
+        tests:
+          - not_null
+
+      - name: need_want
+        description: Classification indicating whether the category represents a need or a want.
+        tests:
+          - not_null

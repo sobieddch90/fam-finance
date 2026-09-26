@@ -1,0 +1,46 @@
+version: 2
+
+models:
+  - name: fct_monthly_budget_vs_actual
+    description: Monthly comparison between budgeted and classified actual expenses by expense category.
+
+    columns:
+      - name: month
+        description: Reporting month.
+        tests:
+          - not_null
+
+      - name: category
+        description: Expense category being compared against its budget.
+        tests:
+          - not_null
+
+      - name: category_group
+        description: Higher-level grouping associated with the expense category.
+
+      - name: expense_type
+        description: Expense type associated with the expense category.
+
+      - name: need_want
+        description: Classification indicating whether the expense category represents
+          a need or a want.
+
+      - name: budget_amount
+        description: Budgeted amount for the category and reporting month.
+        tests:
+          - not_null
+
+      - name: actual_amount
+        description: Classified actual expense amount for the category and reporting month.
+        tests:
+          - not_null
+
+      - name: variance_amount
+        description: Remaining budget calculated as budget amount minus actual expense amount. Negative values indicate 
+          that actual expenses exceeded the budget.
+        tests:
+          - not_null
+
+      - name: budget_consumption_percentage
+        description: Percentage of the budget consumed by classified actual expenses.
+          NULL when the budget amount is zero.

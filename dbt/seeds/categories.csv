@@ -1,23 +1,28 @@
 category,category_group,expense_type,need_want
 Rent,Housing,Fixed,Need
 Groceries,Food,Variable,Need
-Utilities & Connectivity,Household & Utilities,Fixed,Need
-Subscriptions,Lifestyle & Entertainment,Fixed,Want
+Utilities & Connectivity,Home & Utilities,Fixed,Need
+Household Supplies,Home & Household,Fixed,Want
 Education,Family & Children,Fixed,Need
 Childcare,Family & Children,Fixed,Need
 Children Activities,Family & Children,Variable,Want
 Health Insurance,Health,Fixed,Need
 Healthcare & Medicine,Health,Variable,Need
-Car Fixed Costs,Transportation,Fixed,Need
+Subscriptions,Lifestyle & Entertainment,Fixed,Want
+Entertainment,Lifestyle & Entertainment,Variable,Want
+Personal Care,Lifestyle & Entertainment,Variable,Want
+Dining Out,Lifestyle & Entertainment,Variable,Want
+Car Costs,Transportation,Fixed,Need
 Fuel,Transportation,Variable,Need
 Car Maintenance,Transportation,Variable,Need
 Public & Other Transport,Transportation,Variable,Need
-Entertainment,Lifestyle & Entertainment,Variable,Want
 Shopping,Shopping,Variable,Want
 Travel,Travel,Variable,Want
+Miscellaneous,Other Expenses,Variable,Want
 Gifts,Other Expenses,Variable,Want
 Administrative & Procedures,Other Expenses,Variable,Need
-Miscellaneous,Other Expenses,Variable,Need
+Family Support,Other Expenses,Variable,Want
 Investments,Financial Goals,Savings,Not Applicable
 Savings,Financial Goals,Savings,Not Applicable
 Short-Term Goals,Financial Goals,Savings,Not Applicable
+Debt,Financial Costs,Fixed,Not Applicable

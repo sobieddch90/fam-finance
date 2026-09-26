@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: fct_budget
+    description: Budget fact containing the planned budget amount for each expense category and reporting period.
+
+    columns:
+      - name: period
+        description: Reporting period to which the budget applies.
+        tests:
+          - not_null
+
+      - name: category
+        description: Expense category for which the budget amount is defined.
+        tests:
+          - not_null
+
+      - name: category_group
+        description: Higher-level grouping associated with the budget category.
+
+      - name: expense_type
+        description: Expense type associated with the budget category.
+
+      - name: need_want
+        description: Classification indicating whether the budget category represents
+          a need or a want.
+
+      - name: budget_amount
+        description: Budgeted amount for the category and reporting period.
+        tests:
+          - not_null
+
+      - name: notes
+        description: Additional notes associated with the budget record.

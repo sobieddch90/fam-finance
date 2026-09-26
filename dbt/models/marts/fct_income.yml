@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: fct_income
+    description: Income fact containing recorded household income transactions.
+
+    columns:
+      - name: income_date
+        description: Date on which the income was received.
+        tests:
+          - not_null
+
+      - name: income_source
+        description: Source or origin of the income.
+        tests:
+          - not_null
+
+      - name: recipient
+        description: Person or entity associated with the income. This may represent a family member or an external person providing financial support.
+
+      - name: amount
+        description: Income amount.
+        tests:
+          - not_null
+
+      - name: notes
+        description: Additional notes associated with the income record.

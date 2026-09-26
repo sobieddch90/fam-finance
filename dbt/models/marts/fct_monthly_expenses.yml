@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: fct_monthly_expenses
+    description: Monthly expense fact containing aggregated household expenses by category, family member, and 
+      categorization status. Excluded transactions are not included.
+
+    columns:
+      - name: month
+        description: First day of the month representing the reporting period.
+        tests:
+          - not_null
+
+      - name: category
+        description: Expense category assigned to the transactions. NULL when the
+          transactions are not categorized.
+
+      - name: category_group
+        description: Higher-level grouping associated with the expense category.
+
+      - name: expense_type
+        description: Expense type associated with the expense category.
+
+      - name: need_want
+        description: Classification indicating whether the expense category represents
+          a need or a want.
+
+      - name: family_member
+        description: Family member associated with the expenses according to the
+          categorization rules.
+
+      - name: categorization_status
+        description: Categorization status of the transactions included in the
+          aggregation.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - classified
+                  - uncategorized
+
+      - name: expense_amount
+        description: Total expense amount for the month and dimensional combination.
+        tests:
+          - not_null
+
+      - name: transaction_count
+        description: Number of transactions contributing to the aggregated expense
+          amount.
+        tests:
+          - not_null

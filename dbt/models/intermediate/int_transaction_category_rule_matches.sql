@@ -67,6 +67,7 @@ matched_rules AS (
                 AND (r.account IS NULL OR t.account = r.account)
                 AND (r.source IS NULL OR t.source = r.source)
 )
+
 SELECT
         transaction_id,
         rule_id,

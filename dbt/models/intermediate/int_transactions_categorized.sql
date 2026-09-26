@@ -71,6 +71,7 @@ existing_categorization AS (
             1 = 0
     {% endif %}
 )
+
 SELECT
         t.transaction_id,
         t.account,

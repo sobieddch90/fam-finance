@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: dim_family_members
+    description: Dimension containing the family members used for financial reporting and transaction attribution.
+
+    columns:
+      - name: member_id
+        description: Unique identifier of the family member.
+        tests:
+          - not_null
+          - unique
+
+      - name: member_name
+        description: Display name of the family member.
+        tests:
+          - not_null
+
+      - name: member_type
+        description: Type of family member used to distinguish the role of the person within the family finance model.
+        tests:
+          - not_null
+
+      - name: notes
+        description: Additional notes about the family member.
+
+      - name: active
+        description: Indicates whether the family member is currently active.
+        tests:
+          - not_null
