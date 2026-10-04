@@ -49,6 +49,9 @@ data/reports/*
 data/dev/*
 data/prod/*
 
+# Personal account configuration (copy from data/accounts.example.yml)
+data/accounts.yml
+
 # =========================
 # Jupyter
 # =========================

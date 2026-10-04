@@ -1,4 +1,9 @@
-"""Tests for transaction ingestion orchestration."""
+"""Tests for transaction ingestion orchestration.
+
+All account configuration used here is synthetic and written to a temporary
+file via the ``accounts_config`` fixture.  No test depends on the developer's
+local data/accounts.yml.  No real personal names appear in this file.
+"""
 
 from datetime import datetime
 from pathlib import Path
@@ -7,12 +12,41 @@ from unittest.mock import Mock
 import duckdb
 import pandas as pd
 import pytest
+import yaml
 
 import fam_finance.ingestion.orchestrator as orchestrator_module
 from fam_finance.accounts import AccountResolver
 from fam_finance.database import get_connection as create_connection
 from fam_finance.discovery import DiscoveredFile
 from fam_finance.ingestion.orchestrator import IngestionOrchestrator
+
+# ---------------------------------------------------------------------------
+# Synthetic account configuration
+# ---------------------------------------------------------------------------
+
+#: Anonymous account configuration used in all orchestrator tests.
+#: personA supports BBVA + Revolut; personB supports BBVA only.
+_SYNTHETIC_ACCOUNTS = {
+    "accounts": [
+        {"id": "personA", "sources": ["BBVA", "Revolut"]},
+        {"id": "personB", "sources": ["BBVA"]},
+        {"id": "joint", "sources": ["BBVA", "Revolut"]},
+        {"id": "cash", "sources": ["Cash"]},
+    ]
+}
+
+
+@pytest.fixture
+def accounts_config(tmp_path: Path) -> Path:
+    """Write the synthetic account config to a temp file and return its path."""
+    config_path = tmp_path / "accounts.yml"
+    config_path.write_text(yaml.dump(_SYNTHETIC_ACCOUNTS), encoding="utf-8")
+    return config_path
+
+
+# ---------------------------------------------------------------------------
+# Discovery helpers
+# ---------------------------------------------------------------------------
 
 
 def _discovered_transaction(source: str, account: str, sequence: int = 1) -> DiscoveredFile:
@@ -30,12 +64,28 @@ def _discovered_transaction(source: str, account: str, sequence: int = 1) -> Dis
     )
 
 
+# ---------------------------------------------------------------------------
+# Main orchestrator fixture
+# ---------------------------------------------------------------------------
+
+
 @pytest.fixture
-def orchestrator(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    """Create an orchestrator with mocked file processing and writer dependencies."""
+def orchestrator(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    accounts_config: Path,
+):
+    """Create an orchestrator with mocked file processing and writer dependencies.
+
+    The orchestrator uses an anonymous synthetic AccountResolver backed by a
+    temporary accounts.yml, so no test depends on the developer's local
+    data/accounts.yml.
+    """
     instance = IngestionOrchestrator()
     instance.discovery = Mock()
     instance.writer = Mock()
+    # Inject the isolated synthetic resolver — no dependency on the real file
+    instance.account_resolver = AccountResolver(accounts_config)
 
     database_path = tmp_path / "orchestration.duckdb"
     monkeypatch.setattr(
@@ -46,7 +96,9 @@ def orchestrator(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
 
     pipeline_calls: list[dict[str, object]] = []
 
-    def fake_ingest_file_with_contract(file_path, contract, account, currency, source_period):
+    def fake_ingest_file_with_contract(
+        file_path, contract, account, currency, source_period
+    ):
         pipeline_calls.append(
             {
                 "file_path": file_path,
@@ -66,6 +118,11 @@ def orchestrator(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     instance.pipeline_calls = pipeline_calls
     instance.database_path = database_path
     return instance
+
+
+# ---------------------------------------------------------------------------
+# Transaction file processing
+# ---------------------------------------------------------------------------
 
 
 def test_orchestrator_processes_one_discovered_transaction_file(orchestrator):
@@ -99,9 +156,49 @@ def test_orchestrator_processes_multiple_bbva_accounts(orchestrator):
     assert orchestrator.writer.write.call_count == 3
 
 
-def test_orchestrator_validates_discovered_source_account(orchestrator):
+# ---------------------------------------------------------------------------
+# Account resolver regression: case-insensitive resolution
+# ---------------------------------------------------------------------------
+
+
+def test_orchestrator_resolves_account_case_insensitively(orchestrator):
+    """A discovered filename with 'Joint' resolves to the canonical 'joint'.
+
+    Regression: the file system may name a file BBVA-Joint-202607-1.xlsx while
+    accounts.yml configures the canonical identifier as 'joint'.  The
+    orchestrator must resolve the filename account to the canonical form before
+    passing it to the ingestion pipeline.
+    """
+    # Filename contains "Joint" (mixed case); canonical config has "joint"
+    discovered = _discovered_transaction("BBVA", "Joint")
+    orchestrator.discovery.discover_raw_files.return_value = [discovered]
+
+    orchestrator.ingest_transactions_source("BBVA", "2026-07")
+
+    # Pipeline must receive the canonical lower-case identifier
+    assert orchestrator.pipeline_calls[0]["account"] == "joint"
+
+
+def test_orchestrator_resolves_uppercase_account_to_canonical(orchestrator):
+    """A filename with 'JOINT' resolves to canonical 'joint'."""
+    discovered = _discovered_transaction("BBVA", "JOINT")
+    orchestrator.discovery.discover_raw_files.return_value = [discovered]
+
+    orchestrator.ingest_transactions_source("BBVA", "2026-07")
+
+    assert orchestrator.pipeline_calls[0]["account"] == "joint"
+
+
+# ---------------------------------------------------------------------------
+# Source/account validation
+# ---------------------------------------------------------------------------
+
+
+def test_orchestrator_validates_discovered_source_account(
+    orchestrator, accounts_config: Path
+):
     """Every bank file is validated through AccountResolver before processing."""
-    resolver = Mock(wraps=AccountResolver())
+    resolver = Mock(wraps=AccountResolver(accounts_config))
     orchestrator.account_resolver = resolver
     orchestrator.discovery.discover_raw_files.return_value = [
         _discovered_transaction("Revolut", "joint")
@@ -115,6 +212,7 @@ def test_orchestrator_validates_discovered_source_account(orchestrator):
 def test_invalid_source_account_combination_fails_before_pipeline(orchestrator):
     """Invalid filename source/account combinations fail clearly."""
     resolver = Mock()
+    resolver.resolve_account.return_value = "personB"
     resolver.is_valid_source_account.return_value = False
     orchestrator.account_resolver = resolver
     orchestrator.discovery.discover_raw_files.return_value = [
@@ -130,6 +228,11 @@ def test_invalid_source_account_combination_fails_before_pipeline(orchestrator):
 def test_orchestrator_has_no_default_account(orchestrator):
     """Accounts are per-file metadata rather than orchestrator configuration."""
     assert not hasattr(orchestrator, "account")
+
+
+# ---------------------------------------------------------------------------
+# Metadata recording
+# ---------------------------------------------------------------------------
 
 
 def test_transaction_ingestion_records_metadata(orchestrator):
@@ -153,7 +256,9 @@ def test_transaction_ingestion_records_metadata(orchestrator):
     assert row == ("bbva", "BBVA", str(discovered.file_path), "SUCCESS", 1, 1)
 
 
-def test_transaction_pipeline_failure_marks_metadata_run_failed(orchestrator, monkeypatch):
+def test_transaction_pipeline_failure_marks_metadata_run_failed(
+    orchestrator, monkeypatch
+):
     """A pipeline error marks its already-started ingestion run as failed."""
     discovered = _discovered_transaction("BBVA", "personA")
     orchestrator.discovery.discover_raw_files.return_value = [discovered]
@@ -200,6 +305,11 @@ def test_transaction_sequences_create_independent_metadata_runs(orchestrator):
         (str(first.file_path), "SUCCESS"),
         (str(second.file_path), "SUCCESS"),
     ]
+
+
+# ---------------------------------------------------------------------------
+# Cash ingestion
+# ---------------------------------------------------------------------------
 
 
 def test_cash_ingestion_remains_dedicated_to_annual_discovery(orchestrator):

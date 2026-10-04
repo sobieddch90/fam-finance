@@ -1,0 +1,48 @@
+# =============================================================================
+# Account configuration example
+# =============================================================================
+#
+# Copy this file to data/accounts.yml and replace the synthetic identifiers
+# with your real account names.
+#
+#   cp data/accounts.example.yml data/accounts.yml
+#
+# data/accounts.yml is gitignored and will never be committed to the
+# repository.  Keep your personal account names local.
+#
+# Structure
+# ---------
+# Each entry requires:
+#   id       — A short identifier used in file names and canonical data.
+#              It is matched case-insensitively when resolving discovered
+#              file names; the casing defined here becomes canonical.
+#   sources  — List of source names that this account belongs to.
+#              Must match the source names used in raw file names
+#              (e.g. BBVA, Revolut, Cash).
+#
+# Example file-name resolution
+# ----------------------------
+# A raw file named  BBVA-Joint-202607-1.xlsx
+# with an account configured as  id: joint
+# resolves to the canonical account identifier  joint.
+#
+# =============================================================================
+
+accounts:
+  - id: personA
+    sources:
+      - BBVA
+      - Revolut
+
+  - id: personB
+    sources:
+      - BBVA
+
+  - id: joint
+    sources:
+      - BBVA
+      - Revolut
+
+  - id: cash
+    sources:
+      - Cash

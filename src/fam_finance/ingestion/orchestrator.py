@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 from fam_finance.accounts import AccountResolver
+from fam_finance.config import get_active_environment
 from fam_finance.contracts import ContractLoader
 from fam_finance.database import get_connection
 from fam_finance.discovery import DiscoveredFile, FileDiscovery
@@ -37,7 +38,9 @@ class IngestionOrchestrator:
             currency: Default currency for transactions.
         """
         self.currency = currency
-        self.discovery = FileDiscovery()
+        self.discovery = FileDiscovery(
+            environment=get_active_environment()
+        )
         self.account_resolver = AccountResolver()
         self.loader = ContractLoader()
         self.writer = DuckDBWriter()
@@ -200,8 +203,11 @@ class IngestionOrchestrator:
                 raise ValueError(
                     f"Transaction file {discovered.file_name} is missing an account"
                 )
+
+            account = self.account_resolver.resolve_account(discovered.account)
+
             if not self.account_resolver.is_valid_source_account(
-                discovered.source, discovered.account
+                    discovered.source, account
             ):
                 raise ValueError(
                     "Invalid source/account combination: "
@@ -215,7 +221,7 @@ class IngestionOrchestrator:
             self._ingest_transaction_file(
                 discovered,
                 contract,
-                account=discovered.account,
+                account=account,
                 source_period=discovered.period or period,
             )
 
