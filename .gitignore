@@ -45,6 +45,10 @@ data/processed/*
 data/database/*
 data/reports/*
 
+# Environment-specific data
+data/dev/*
+data/prod/*
+
 # =========================
 # Jupyter
 # =========================

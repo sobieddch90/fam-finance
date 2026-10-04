@@ -7,6 +7,12 @@ import pytest
 from fam_finance.pipeline.run import run_pipeline
 
 
+@pytest.fixture(autouse=True)
+def set_default_env(monkeypatch):
+    """Ensure FAM_FINANCE_ENV is set for all tests in this module."""
+    monkeypatch.setenv("FAM_FINANCE_ENV", "dev")
+
+
 @pytest.fixture
 def mock_orchestrator():
     """Mock the IngestionOrchestrator."""
@@ -131,9 +137,11 @@ def test_run_pipeline_period_passed_to_ingestion(
 
 
 def test_run_pipeline_dbt_executed_in_correct_location(
-    mock_orchestrator, mock_subprocess, mock_get_project_root, tmp_path
+    mock_orchestrator, mock_subprocess, mock_get_project_root, tmp_path, monkeypatch
 ):
     """Test that dbt is executed using correct project location."""
+    monkeypatch.setenv("FAM_FINANCE_ENV", "dev")
+
     # Act
     run_pipeline(period=None)
 
@@ -142,7 +150,32 @@ def test_run_pipeline_dbt_executed_in_correct_location(
     mock_subprocess.assert_called_once()
     call_args = mock_subprocess.call_args
     assert call_args.kwargs["cwd"] == expected_dbt_dir
-    assert call_args.args[0] == ["dbt", "build"]
+    assert call_args.args[0] == ["dbt", "build", "--target", "dev"]
+
+
+def test_run_pipeline_dbt_uses_dev_target(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch
+):
+    """dbt build receives --target dev when FAM_FINANCE_ENV=dev."""
+    monkeypatch.setenv("FAM_FINANCE_ENV", "dev")
+
+    run_pipeline(period=None)
+
+    call_args = mock_subprocess.call_args
+    assert "--target" in call_args.args[0]
+    assert "dev" in call_args.args[0]
+
+
+def test_run_pipeline_dbt_uses_prod_target(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch
+):
+    """dbt build receives --target prod when FAM_FINANCE_ENV=prod."""
+    monkeypatch.setenv("FAM_FINANCE_ENV", "prod")
+
+    run_pipeline(period=None)
+
+    call_args = mock_subprocess.call_args
+    assert call_args.args[0] == ["dbt", "build", "--target", "prod"]
 
 
 def test_run_pipeline_no_source_specific_branching(

@@ -67,9 +67,14 @@ def _run_dbt_build() -> None:
     """
     Execute dbt build in the project's dbt directory.
 
+    The dbt --target is set to match the active FAM_FINANCE_ENV so that
+    both Python and dbt operate on the same database file.
+
     Raises:
         Exception: If dbt build fails.
     """
+    from fam_finance.config import get_active_environment
+
     project_root = get_project_root()
     dbt_dir = project_root / "dbt"
 
@@ -80,9 +85,11 @@ def _run_dbt_build() -> None:
     if not dbt_project_yml.exists():
         raise FileNotFoundError(f"dbt_project.yml not found: {dbt_project_yml}")
 
-    # Run dbt build
+    environment = get_active_environment()
+
+    # Run dbt build targeting the same environment as Python
     result = subprocess.run(
-        ["dbt", "build"],
+        ["dbt", "build", "--target", environment],
         cwd=dbt_dir,
         capture_output=False,
         text=True,

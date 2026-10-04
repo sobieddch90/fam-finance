@@ -52,32 +52,46 @@ class FileDiscovery:
     """
 
     SUPPORTED_EXTENSIONS = {".csv", ".xlsx"}
-    RAW_DIR = "data/raw"
-    INPUT_DIR = "data/input"
-    CASH_DIR = "data/raw/cash"
+    VALID_ENVIRONMENTS = {"dev", "prod"}
     _TRANSACTION_FILENAME_PATTERN = re.compile(
         r"^(?P<source>[^-]+)-(?P<account>[^-]+)-(?P<period>\d{6})-"
         r"(?P<sequence>[1-9]\d*)$"
     )
 
-    def __init__(self, project_root: Path | None = None) -> None:
+    def __init__(
+        self, project_root: Path | None = None, environment: str = "dev"
+    ) -> None:
         """
         Initialize file discovery.
 
         Args:
             project_root: Optional project root path. If None, uses get_project_root().
+            environment: Environment to use ('dev' or 'prod'). Defaults to 'dev'.
+
+        Raises:
+            ValueError: If environment is not 'dev' or 'prod'.
         """
+        if environment not in self.VALID_ENVIRONMENTS:
+            raise ValueError(
+                f"Invalid environment '{environment}'. Must be one of: "
+                f"{', '.join(sorted(self.VALID_ENVIRONMENTS))}"
+            )
+
         if project_root is None:
             project_root = get_project_root()
 
         self.project_root = project_root
-        self.raw_dir = project_root / self.RAW_DIR
-        self.input_dir = project_root / self.INPUT_DIR
-        self.cash_dir = project_root / self.CASH_DIR
+        self.environment = environment
+
+        # Build environment-specific paths
+        data_dir = project_root / "data" / environment
+        self.raw_dir = data_dir / "raw"
+        self.input_dir = data_dir / "input"
+        self.cash_dir = data_dir / "raw" / "cash"
 
     def discover_raw_files(self, period: str | None = None) -> list[DiscoveredFile]:
         """
-        Discover raw transaction files in the data/raw directory.
+        Discover raw transaction files in the environment-specific raw directory.
 
         Args:
             period: Optional period filter (e.g., '2026-08').

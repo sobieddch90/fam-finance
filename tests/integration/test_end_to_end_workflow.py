@@ -13,8 +13,8 @@ from fam_finance.validation import InputValidator
 def test_workspace(tmp_path):
     """Create a temporary test workspace with files."""
     # Create directory structure
-    raw_dir = tmp_path / "data" / "raw" / "2026-08"
-    input_dir = tmp_path / "data" / "input"
+    raw_dir = tmp_path / "data" / "dev" / "raw" / "2026-08"
+    input_dir = tmp_path / "data" / "dev" / "input"
     contracts_dir = tmp_path / "data" / "data_contracts"
 
     raw_dir.mkdir(parents=True)
@@ -138,7 +138,7 @@ def test_end_to_end_managed_input_workflow(test_workspace):
 def test_workflow_with_excel_file(tmp_path):
     """Test workflow with Excel file."""
     # Create test workspace
-    raw_dir = tmp_path / "data" / "raw" / "2026-08"
+    raw_dir = tmp_path / "data" / "dev" / "raw" / "2026-08"
     raw_dir.mkdir(parents=True)
 
     # Create Excel file
@@ -205,7 +205,8 @@ validation:
 def test_workflow_validation_failure(test_workspace):
     """Test that validation properly catches errors."""
     # Create a file that violates the contract
-    raw_dir = test_workspace / "data" / "raw" / "2026-08"
+    raw_dir = test_workspace / "data" / "dev" / "raw" / "2026-08"
+    raw_dir.mkdir(exist_ok=True)  # Make sure it exists
     invalid_file = raw_dir / "invalid.csv"
     # Missing required "amount" column
     invalid_file.write_text("date,description\n2026-08-01,Test\n")

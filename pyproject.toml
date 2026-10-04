@@ -15,6 +15,7 @@ dependencies = [
     "pyyaml>=6.0,<7.0",
     "dbt-core>=1.12,<2.0",
     "dbt-duckdb>=1.11,<2.0",
+    "python-dotenv>=1.0,<2.0",
 ]
 
 [project.scripts]
