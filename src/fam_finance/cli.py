@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from fam_finance.ingestion.orchestrator import IngestionOrchestrator
+from fam_finance.pipeline.run import run_pipeline
 
 
 def main() -> None:
@@ -14,6 +15,14 @@ def main() -> None:
     )
 
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
+
+    # Main command: run
+    run_parser = subparsers.add_parser(
+        "run", help="Run complete pipeline (ingest + dbt build)"
+    )
+    run_parser.add_argument(
+        "--period", help="Period in YYYY-MM format (optional)"
+    )
 
     # Main command: ingest
     ingest_parser = subparsers.add_parser("ingest", help="Ingest data")
@@ -73,6 +82,20 @@ def main() -> None:
     args = parser.parse_args()
 
     # Validate command structure
+    if args.command is None:
+        parser.print_help()
+        sys.exit(1)
+
+    # Handle run command
+    if args.command == "run":
+        try:
+            exit_code = run_pipeline(period=args.period)
+            sys.exit(exit_code)
+        except Exception as e:
+            print(f"Error: {str(e)}", file=sys.stderr)
+            sys.exit(1)
+
+    # Validate ingest command structure
     if args.command != "ingest":
         parser.print_help()
         sys.exit(1)

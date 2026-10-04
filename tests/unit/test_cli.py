@@ -143,3 +143,55 @@ class TestCLIParsing:
         # This would require modifying the argparse, so we skip this test
         # as invalid datasets are caught by argparse before reaching our code
         pass
+
+
+class TestRunCommand:
+    """Tests for the run command."""
+
+    def test_run_command_without_period(self):
+        """Run command without period is parsed correctly."""
+        with patch("sys.argv", ["fam-finance", "run"]):
+            with patch("fam_finance.cli.run_pipeline") as mock_run:
+                mock_run.return_value = 0
+
+                try:
+                    main()
+                except SystemExit as e:
+                    assert e.code == 0
+
+                mock_run.assert_called_once_with(period=None)
+
+    def test_run_command_with_period(self):
+        """Run command with period is parsed correctly."""
+        with patch("sys.argv", ["fam-finance", "run", "--period", "2026-07"]):
+            with patch("fam_finance.cli.run_pipeline") as mock_run:
+                mock_run.return_value = 0
+
+                try:
+                    main()
+                except SystemExit as e:
+                    assert e.code == 0
+
+                mock_run.assert_called_once_with(period="2026-07")
+
+    def test_run_command_failure(self):
+        """Run command propagates failure exit code."""
+        with patch("sys.argv", ["fam-finance", "run"]):
+            with patch("fam_finance.cli.run_pipeline") as mock_run:
+                mock_run.return_value = 1
+
+                with pytest.raises(SystemExit) as exc_info:
+                    main()
+
+                assert exc_info.value.code == 1
+
+    def test_run_command_exception(self):
+        """Run command handles exceptions with exit code 1."""
+        with patch("sys.argv", ["fam-finance", "run"]):
+            with patch("fam_finance.cli.run_pipeline") as mock_run:
+                mock_run.side_effect = Exception("Pipeline error")
+
+                with pytest.raises(SystemExit) as exc_info:
+                    main()
+
+                assert exc_info.value.code == 1

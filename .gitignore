@@ -43,6 +43,7 @@ data/raw/*
 data/input/*
 data/processed/*
 data/database/*
+data/reports/*
 
 # =========================
 # Jupyter
