@@ -227,3 +227,118 @@ def test_run_pipeline_dbt_project_yml_not_found(mock_orchestrator, tmp_path):
 
         # Assert
         assert exit_code == 1
+
+
+# ---------------------------------------------------------------------------
+# Environment / dbt target consistency (requirement 6)
+# ---------------------------------------------------------------------------
+
+
+def test_cli_and_dbt_target_use_same_source_of_truth(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch
+):
+    """
+    The CLI database path and dbt --target are both derived from FAM_FINANCE_ENV
+    via get_active_environment().  Changing the env variable changes both
+    atomically — they cannot silently disagree.
+
+    This test verifies that invariant by asserting:
+    - get_database_path() embeds the same environment string in its path.
+    - subprocess receives --target <same environment>.
+    """
+    from fam_finance.config import get_active_environment, get_database_path
+
+    for env in ("dev", "prod"):
+        monkeypatch.setenv("FAM_FINANCE_ENV", env)
+
+        run_pipeline(period=None)
+
+        # The database path encodes the environment in its directory segment.
+        db_path = get_database_path()
+        assert db_path.parent.parent.name == env, (
+            f"Database path segment should be '{env}' but got '{db_path.parent.parent.name}'"
+        )
+
+        # The dbt subprocess receives the matching --target.
+        call_args = mock_subprocess.call_args
+        cmd = call_args.args[0]
+        target_index = cmd.index("--target")
+        actual_target = cmd[target_index + 1]
+        assert actual_target == env, (
+            f"Expected dbt --target '{env}' but got '{actual_target}'"
+        )
+
+        # The active environment helper returns the same value.
+        assert get_active_environment() == env
+
+
+def test_run_pipeline_invalid_env_fails_before_mutation(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch
+):
+    """
+    An invalid FAM_FINANCE_ENV must produce a non-zero exit code before
+    any ingestion or dbt invocation occurs — no silent fallback to dev.
+    """
+    monkeypatch.setenv("FAM_FINANCE_ENV", "staging")
+
+    exit_code = run_pipeline(period=None)
+
+    assert exit_code == 1
+    mock_orchestrator.return_value.ingest_inputs.assert_not_called()
+    mock_orchestrator.return_value.ingest_all.assert_not_called()
+    mock_subprocess.assert_not_called()
+
+
+def test_run_pipeline_missing_env_fails_before_mutation(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch
+):
+    """
+    A missing FAM_FINANCE_ENV must produce a non-zero exit code before
+    any ingestion or dbt invocation occurs.
+    """
+    monkeypatch.delenv("FAM_FINANCE_ENV", raising=False)
+
+    exit_code = run_pipeline(period=None)
+
+    assert exit_code == 1
+    mock_orchestrator.return_value.ingest_inputs.assert_not_called()
+    mock_subprocess.assert_not_called()
+
+
+def test_run_pipeline_logs_environment_and_database_path(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch, capsys
+):
+    """
+    run_pipeline logs the selected environment and resolved DuckDB path
+    before any database-mutating operations so the operator can verify
+    which database is targeted.
+    """
+    monkeypatch.setenv("FAM_FINANCE_ENV", "dev")
+
+    run_pipeline(period=None)
+
+    captured = capsys.readouterr()
+    assert "dev" in captured.out
+    # Path segment for the database directory must appear in the output.
+    assert "fam_finance.duckdb" in captured.out
+
+
+def test_run_pipeline_dotenv_env_selection_respected(
+    mock_orchestrator, mock_subprocess, mock_get_project_root, monkeypatch
+):
+    """
+    Environment selection works via the project's existing FAM_FINANCE_ENV
+    mechanism (loaded from .env at config import time).
+
+    Simulates the .env-loaded value by setting the env var directly
+    (as load_dotenv would) and verifies the dbt --target follows it.
+    """
+    # Simulate what load_dotenv sets when FAM_FINANCE_ENV=prod is in .env
+    monkeypatch.setenv("FAM_FINANCE_ENV", "prod")
+
+    run_pipeline(period=None)
+
+    call_args = mock_subprocess.call_args
+    cmd = call_args.args[0]
+    assert "--target" in cmd
+    assert "prod" in cmd

@@ -17,7 +17,22 @@ def run_pipeline(period: str | None = None) -> int:
     Returns:
         int: Exit code (0 for success, non-zero for failure).
     """
+    from fam_finance.config import get_active_environment, get_database_path
+
     print("[RUN] Starting fam-finance run")
+
+    # Resolve and display the active environment and database path so the
+    # operator can confirm which database will be written to before any
+    # mutations occur.
+    try:
+        _environment = get_active_environment()
+        _db_path = get_database_path()
+    except ValueError as e:
+        print(f"[RUN] Configuration error: {e}", file=sys.stderr)
+        return 1
+
+    print(f"[RUN] Environment : {_environment}")
+    print(f"[RUN] Database    : {_db_path}")
 
     # Step 1: Ingestion
     print("[RUN] Ingestion started")

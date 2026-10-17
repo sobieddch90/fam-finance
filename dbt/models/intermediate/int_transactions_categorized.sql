@@ -91,41 +91,55 @@ SELECT
         t.created_at,
         t.ingested_at,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.is_excluded
-            WHEN r.action = 'exclude' THEN TRUE
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.is_excluded
+            WHEN r.action = 'exclude'
+                THEN TRUE
             ELSE FALSE
         END AS is_excluded,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.category
-            WHEN r.action = 'classify' THEN r.category
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.category
+            WHEN r.action = 'classify'
+                THEN r.category
             ELSE NULL
         END AS category,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.categorization_description
-            WHEN r.action = 'classify' THEN r.categorization_description
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.categorization_description
+            WHEN r.action = 'classify'
+                THEN r.categorization_description
             ELSE NULL
         END AS categorization_description,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.family_member
-            WHEN r.action = 'classify' THEN r.family_member
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.family_member
+            WHEN r.action = 'classify'
+                THEN r.family_member
             ELSE NULL
         END AS family_member,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.category_rule_id
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.category_rule_id
             ELSE r.rule_id
         END AS category_rule_id,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.categorization_status
-            WHEN r.action = 'exclude' THEN 'excluded'
-            WHEN r.action = 'classify' THEN 'classified'
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.categorization_status
+            WHEN r.action = 'exclude'
+                THEN 'excluded'
+            WHEN r.action = 'classify'
+                THEN 'classified'
             ELSE 'uncategorized'
         END AS categorization_status,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.category_rule_priority
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.category_rule_priority
             ELSE r.priority
         END AS category_rule_priority,
         CASE
-            WHEN e.transaction_id IS NOT NULL THEN e.category_rule_notes
+            WHEN e.categorization_status IN ('classified', 'excluded')
+                THEN e.category_rule_notes
             ELSE r.rule_notes
         END AS category_rule_notes
 FROM
@@ -134,4 +148,7 @@ FROM
             ON t.transaction_id = e.transaction_id
         LEFT JOIN selected_rules AS r
             ON t.transaction_id = r.transaction_id
-            AND e.transaction_id IS NULL
+            AND (
+                e.transaction_id IS NULL
+                OR e.categorization_status = 'uncategorized'
+            )
