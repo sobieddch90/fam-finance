@@ -1,55 +1,103 @@
+
 version: 2
 
 models:
   - name: fct_monthly_financial_summary
-    description: Monthly financial summary combining household income, expenses, categorization status, and budget information.
-      Each row represents one reporting month.
+    description: >
+      Monthly financial summary combining household income, expenses,
+      categorization status, and budget information. Each row represents
+      one calendar month between the earliest and latest available periods.
+      Missing source data is preserved as NULL rather than converted to zero.
 
     columns:
       - name: month
-        description: First day of the month representing the reporting period.
+        description: First day of the calendar month representing the reporting period.
         tests:
           - not_null
           - unique
 
       - name: total_income
-        description: Total income recorded during the month.
-        tests:
-          - not_null
+        description: >
+          Total income recorded during the month. NULL when no income
+          records exist for the month.
+
+      - name: previous_month_income
+        description: >
+          Total income for the immediately preceding calendar month.
+          NULL when the previous month has no income records or is outside
+          the reporting calendar.
+
+      - name: income_change
+        description: >
+          Absolute change in income versus the immediately preceding month.
+          NULL when either month's income is unavailable.
+
+      - name: income_change_percentage
+        description: >
+          Relative change in income versus the immediately preceding month.
+          NULL when previous-month income is NULL or zero, or when the
+          current month's income is unavailable.
 
       - name: total_expenses
-        description: Total non-excluded expenses recorded during the month, including both classified and uncategorized expenses.
-        tests:
-          - not_null
+        description: >
+          Total non-excluded expenses recorded during the month, including
+          classified and uncategorized expenses. NULL when no expense
+          records exist for the month.
+
+      - name: previous_month_expenses
+        description: >
+          Total expenses for the immediately preceding calendar month.
+          NULL when no expense records exist for that month.
+
+      - name: expenses_change
+        description: >
+          Absolute change in expenses versus the immediately preceding month.
+          NULL when either month's expenses are unavailable.
+
+      - name: expenses_change_percentage
+        description: >
+          Relative change in expenses versus the immediately preceding month.
+          NULL when previous-month expenses are NULL or zero, or when the
+          current month's expenses are unavailable.
 
       - name: classified_expenses
-        description: Total non-excluded expenses classified into an expense category
-          during the month.
-        tests:
-          - not_null
+        description: >
+          Total expenses assigned to an expense category during the month.
+          NULL when no expense records exist for the month.
 
       - name: uncategorized_expenses
-        description: Total non-excluded expenses that could not be assigned to an expense category during the month.
-        tests:
-          - not_null
+        description: >
+          Total expenses that could not be assigned to a category during
+          the month. NULL when no expense records exist for the month.
 
       - name: total_budget
-        description: Total budget defined for the month across all budgeted categories.
-        tests:
-          - not_null
+        description: >
+          Total budget defined for the month across all budgeted categories.
+          NULL when no budget records exist for the month.
 
       - name: budget_variance
-        description: Difference between total budget and classified expenses.
-          Positive values indicate remaining budget, while negative values
-          indicate that classified expenses exceeded the budget.
-        tests:
-          - not_null
+        description: >
+          Remaining budget, calculated as total_budget minus classified_expenses.
+          Positive values indicate remaining budget; negative values indicate
+          that classified expenses exceeded the budget. NULL when either
+          input is unavailable.
 
       - name: budget_consumption_percentage
-        description: Percentage of the total budget consumed by classified expenses.
-          NULL when the total budget is zero.
+        description: >
+          Classified expenses divided by total budget. NULL when either input
+          is unavailable or the total budget is zero.
 
       - name: net_cash_flow
-        description: Net monthly cash flow calculated as total income minus total non-excluded expenses.
-        tests:
-          - not_null
+        description: >
+          Net monthly cash flow calculated as total_income minus total_expenses.
+          NULL when either income or expenses is unavailable.
+
+      - name: previous_month_net_cash_flow
+        description: >
+          Net cash flow for the immediately preceding calendar month.
+          NULL when the previous month's net cash flow is unavailable.
+
+      - name: net_cash_flow_change
+        description: >
+          Absolute change in net cash flow versus the immediately preceding
+          calendar month. NULL when either month's net cash flow is unavailable.

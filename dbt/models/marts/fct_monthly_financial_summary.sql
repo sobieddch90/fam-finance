@@ -5,7 +5,7 @@ WITH income AS (
     FROM
             {{ ref('fct_income') }}
     GROUP BY
-            CAST(DATE_TRUNC('month', income_date) AS DATE)
+            1
 ),
 expenses AS (
     SELECT
@@ -39,34 +39,131 @@ budget AS (
     GROUP BY
             period
 ),
+available_months AS (
+    SELECT
+            month
+    FROM
+            income
+    UNION ALL
+    SELECT
+            month
+    FROM
+            expenses
+    UNION ALL
+    SELECT
+            month
+    FROM
+            budget
+),
+month_bounds AS (
+    SELECT
+            MIN(month) AS min_month,
+            MAX(month) AS max_month
+    FROM
+            available_months
+),
+calendar AS (
+    SELECT
+            CAST(generated_month AS DATE) AS month
+    FROM
+            month_bounds,
+            GENERATE_SERIES(
+                min_month,
+                max_month,
+                INTERVAL 1 MONTH
+            ) AS series(generated_month)
+    WHERE
+            min_month IS NOT NULL
+),
 monthly_summary AS (
     SELECT
-            COALESCE(i.month, e.month, b.month) AS month,
-            COALESCE(i.total_income, 0) AS total_income,
-            COALESCE(e.total_expenses, 0) AS total_expenses,
-            COALESCE(e.classified_expenses, 0) AS classified_expenses,
-            COALESCE(e.uncategorized_expenses, 0) AS uncategorized_expenses,
-            COALESCE(b.total_budget, 0) AS total_budget
+            c.month,
+            i.total_income,
+            e.total_expenses,
+            e.classified_expenses,
+            e.uncategorized_expenses,
+            b.total_budget
     FROM
-            income AS i
-            FULL OUTER JOIN expenses AS e
-                ON i.month = e.month
-            FULL OUTER JOIN budget AS b
-                ON COALESCE(i.month, e.month) = b.month
+            calendar AS c
+            LEFT JOIN income AS i
+                ON c.month = i.month
+            LEFT JOIN expenses AS e
+                ON c.month = e.month
+            LEFT JOIN budget AS b
+                ON c.month = b.month
+),
+monthly_metrics AS (
+    SELECT
+            month,
+            total_income,
+            total_expenses,
+            classified_expenses,
+            uncategorized_expenses,
+            total_budget,
+            CASE
+                WHEN total_budget IS NULL
+                    OR classified_expenses IS NULL
+                THEN NULL
+                ELSE total_budget - classified_expenses
+            END AS budget_variance,
+            CASE
+                WHEN total_budget IS NULL
+                    OR total_budget = 0
+                    OR classified_expenses IS NULL
+                THEN NULL
+                ELSE classified_expenses / total_budget
+            END AS budget_consumption_percentage,
+            CASE
+                WHEN total_income IS NULL
+                    OR total_expenses IS NULL
+                THEN NULL
+                ELSE total_income - total_expenses
+            END AS net_cash_flow
+    FROM
+            monthly_summary
+),
+monthly_comparison AS (
+    SELECT
+            current_month.*,
+            previous_month.total_income AS previous_month_income,
+            previous_month.total_expenses AS previous_month_expenses,
+            previous_month.net_cash_flow AS previous_month_net_cash_flow,
+            current_month.total_income - previous_month.total_income AS income_change,
+            current_month.total_expenses - previous_month.total_expenses AS expenses_change,
+            current_month.net_cash_flow - previous_month.net_cash_flow AS net_cash_flow_change
+    FROM
+            monthly_metrics AS current_month
+            LEFT JOIN monthly_metrics AS previous_month
+                ON previous_month.month = current_month.month - INTERVAL 1 MONTH
 )
 
 SELECT
         month,
         total_income,
+        previous_month_income,
+        income_change,
+        CASE
+            WHEN previous_month_income IS NULL
+                OR previous_month_income = 0
+            THEN NULL
+            ELSE income_change / ABS(previous_month_income)
+        END AS income_change_percentage,
         total_expenses,
+        previous_month_expenses,
+        expenses_change,
+        CASE
+            WHEN previous_month_expenses IS NULL
+                OR previous_month_expenses = 0
+            THEN NULL
+            ELSE expenses_change / ABS(previous_month_expenses)
+        END AS expenses_change_percentage,
         classified_expenses,
         uncategorized_expenses,
         total_budget,
-        total_budget - classified_expenses AS budget_variance,
-        CASE
-            WHEN total_budget = 0 THEN NULL
-            ELSE classified_expenses / total_budget
-        END AS budget_consumption_percentage,
-        total_income - total_expenses AS net_cash_flow
+        budget_variance,
+        budget_consumption_percentage,
+        net_cash_flow,
+        previous_month_net_cash_flow,
+        net_cash_flow_change
 FROM
-        monthly_summary
+        monthly_comparison
