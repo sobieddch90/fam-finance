@@ -19,6 +19,7 @@ SELECT
                     WHEN LOWER(TRIM(st.transaction_type)) = 'pago con tarjeta'
                         THEN 'card_payment'
                     WHEN LOWER(TRIM(st.transaction_type)) LIKE 'adeudo nº%'
+                        OR LOWER(TRIM(st.description)) LIKE 'adeudo%'
                         THEN 'direct_debit'
                     WHEN LOWER(TRIM(st.description)) = 'transferencia realizada'
                         THEN 'bank_transfer'
@@ -53,6 +54,13 @@ SELECT
                     'bizum'
                 )
                 THEN TRIM(st.transaction_type)
+            WHEN LOWER(st.source) = 'bbva'
+                AND (
+                    LOWER(TRIM(st.transaction_type)) LIKE 'adeudo nº%'
+                    OR LOWER(TRIM(st.description)) LIKE 'adeudo%'
+                )
+                AND REGEXP_MATCHES(TRIM(st.notes), '^[Nn][[:space:]]+[0-9]+[[:space:]]+.+$')
+                THEN TRIM(REGEXP_REPLACE(TRIM(st.notes), '^[Nn][[:space:]]+[0-9]+[[:space:]]+', ''))
             ELSE TRIM(st.description)
         END AS description,
         ABS(st.amount) AS amount,
