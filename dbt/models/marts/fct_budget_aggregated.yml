@@ -1,0 +1,27 @@
+version: 2
+models:
+  - name: fct_budget_aggregated
+    description: >
+      Budget fact aggregated to (period, category) grain by summing the
+      line items of fct_budget. This is the model to join against when
+      comparing budget with actuals to avoid duplicating rows.
+    columns:
+      - name: period
+        description: Reporting period to which the budget applies.
+        tests:
+          - not_null
+      - name: category
+        description: Expense category for which the budget amount is aggregated.
+        tests:
+          - not_null
+      - name: category_group
+        description: Higher-level grouping associated with the budget category.
+      - name: expense_type
+        description: Expense type associated with the budget category.
+      - name: need_want
+        description: Classification indicating whether the budget category represents
+          a need or a want.
+      - name: budget_amount
+        description: Total budgeted amount for the category and reporting period.
+        tests:
+          - not_null

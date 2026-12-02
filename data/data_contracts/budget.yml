@@ -1,29 +1,28 @@
 # Budget Data Contract
 # Defines the expected structure for the budget input file
-
 dataset_id: budget
 dataset_type: input
 file_format: csv
 file_extension: .csv
-
 csv_config:
   delimiter: ","
   encoding: "utf-8"
   header_row: 0
   skip_rows: 0
-
 columns:
   required:
     - source_name: "period"
       canonical_name: "period"
       data_type: "string"
       description: "Budget period in YYYY-MM format"
-
     - source_name: "category"
       canonical_name: "category"
       data_type: "string"
       description: "Category name for the budget entry. Must match an active category."
-
+    - source_name: "description"
+      canonical_name: "description"
+      data_type: "string"
+      description: "Budget line item within the category (e.g. 'Luz', 'Gas'). One row per line item; the category budget is the sum of its line items."
     - source_name: "budget_amount"
       canonical_name: "budget_amount"
       data_type: "decimal"
@@ -31,27 +30,22 @@ columns:
       thousand_separator: ""
       precision: 15
       scale: 2
-      description: "Budgeted amount for the category and period"
-
+      description: "Budgeted amount for the line item. Category totals are aggregated downstream."
   optional:
     - source_name: "notes"
       canonical_name: "notes"
       data_type: "string"
-      description: "Optional notes"
-
+      description: "Optional notes for the budget line item"
 validation:
   allow_empty_file: false
   min_rows: 1
-
   period_format: "YYYY-MM"
-
   required_fields_not_empty:
     - "period"
     - "category"
+    - "description"
     - "budget_amount"
-
   unique_together:
-    - [ "period", "category" ]
-
+    - [ "period", "category", "description" ]
   amount_validation:
     min: 0

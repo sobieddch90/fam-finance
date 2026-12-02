@@ -265,14 +265,62 @@ def test_validate_budget_contract():
 
     validator = InputValidator()
 
-    # Valid budget data
+    # Valid budget data: line items with distinct descriptions
     df = pd.DataFrame(
         {
-            "period": ["2026-08", "2026-09"],
-            "category": ["Rent", "Groceries"],
-            "budget_amount": [1200.00, 400.00],
+            "period": ["2026-08", "2026-08", "2026-09"],
+            "category": ["Rent", "Utilities & Connectivity", "Groceries"],
+            "description": ["Alquiler Casa", "Luz", "Comida"],
+            "budget_amount": [1200.00, 40.00, 400.00],
+            "notes": [None, None, None],
         }
     )
 
     # Should not raise
     validator.validate_all(Path("budget.csv"), contract, df)
+
+
+def test_validate_budget_contract_rejects_duplicate_line_items():
+    """Duplicate (period, category, description) combinations must fail."""
+    loader = ContractLoader()
+    contract = loader.load_contract("budget")
+
+    validator = InputValidator()
+
+    df = pd.DataFrame(
+        {
+            "period": ["2026-08", "2026-08"],
+            "category": ["Utilities & Connectivity", "Utilities & Connectivity"],
+            "description": ["Luz", "Luz"],
+            "budget_amount": [40.00, 35.00],
+            "notes": [None, None],
+        }
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        validator.validate_all(Path("budget.csv"), contract, df)
+
+    assert "unique" in str(exc_info.value).lower()
+
+
+def test_validate_budget_contract_requires_description():
+    """Budget rows without the description column must fail."""
+    loader = ContractLoader()
+    contract = loader.load_contract("budget")
+
+    validator = InputValidator()
+
+    # Legacy grain without the description column
+    df = pd.DataFrame(
+        {
+            "period": ["2026-08"],
+            "category": ["Rent"],
+            "budget_amount": [1200.00],
+            "notes": [None],
+        }
+    )
+
+    with pytest.raises(ValidationError) as exc_info:
+        validator.validate_all(Path("budget.csv"), contract, df)
+
+    assert "description" in str(exc_info.value)

@@ -35,7 +35,7 @@ budget AS (
             period AS month,
             SUM(budget_amount) AS total_budget
     FROM
-            {{ ref('fct_budget') }}
+            {{ ref('fct_budget_aggregated') }}
     GROUP BY
             period
 ),

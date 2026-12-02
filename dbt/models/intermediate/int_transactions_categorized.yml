@@ -102,10 +102,11 @@ models:
         description: "Categorization status: classified, excluded, or uncategorized."
         tests:
           - accepted_values:
-              values:
-                - classified
-                - excluded
-                - uncategorized
+              arguments:
+                values:
+                  - classified
+                  - excluded
+                  - uncategorized
 
       - name: category_rule_priority
         description: "Priority of the categorization rule selected for the transaction."

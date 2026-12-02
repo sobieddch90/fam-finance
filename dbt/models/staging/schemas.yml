@@ -80,7 +80,7 @@ models:
 
 
   - name: stg_budget
-    description: "Cleaned monthly family budget data."
+    description: "Cleaned family budget data at line-item grain."
 
     columns:
       - name: period
@@ -93,13 +93,18 @@ models:
         tests:
           - not_null
 
+      - name: description
+        description: "Budget line item within the category. Part of the primary key."
+        tests:
+          - not_null
+
       - name: budget_amount
-        description: "Budgeted amount for the category."
+        description: "Budgeted amount for the line item."
         tests:
           - not_null
 
       - name: notes
-        description: "Additional budget notes."
+        description: "Optional notes for the budget line item."
 
 
   - name: stg_income

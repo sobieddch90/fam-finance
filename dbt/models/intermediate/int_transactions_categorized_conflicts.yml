@@ -22,11 +22,12 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values:
-                - new_classification
-                - rule_no_longer_matches
-                - reclassification
-                - rule_updated
+              arguments:
+                values:
+                  - new_classification
+                  - rule_no_longer_matches
+                  - reclassification
+                  - rule_updated
 
       - name: stored_categorization_status
         description: "Historical categorization status stored for the transaction."

@@ -1,7 +1,12 @@
+-- Budget fact at line-item grain.
+-- Grain: (period, category, description)
+-- Consumers that need (period, category) amounts must use
+-- fct_budget_aggregated to avoid duplicating actuals.
 WITH budget AS (
     SELECT
             period,
             category,
+            description,
             budget_amount,
             notes
     FROM
@@ -16,10 +21,10 @@ categories AS (
     FROM
             {{ ref('dim_categories') }}
 )
-
 SELECT
         b.period,
         b.category,
+        b.description,
         c.category_group,
         c.expense_type,
         c.need_want,

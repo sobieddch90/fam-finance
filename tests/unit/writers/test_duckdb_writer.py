@@ -39,6 +39,7 @@ def sample_budget_df():
     return pd.DataFrame({
         "period": ["2026-09", "2026-09", "2026-10"],
         "category": ["Groceries", "Transport", "Groceries"],
+        "description": ["Supermarket", "Bus pass", "Supermarket"],
         "budget_amount": [Decimal("500.00"), Decimal("150.00"), Decimal("520.00")],
         "notes": [None, None, None],
     })
@@ -123,6 +124,7 @@ class TestReplaceMode:
         new_df = pd.DataFrame({
             "period": ["2026-11"],
             "category": ["Entertainment"],
+            "description": ["Streaming"],
             "budget_amount": [Decimal("200.00")],
             "notes": [None],
         })
@@ -161,6 +163,7 @@ class TestReplaceMode:
         new_df = pd.DataFrame({
             "period": ["2026-12"],
             "category": ["Healthcare"],
+            "description": ["Pharmacy"],
             "budget_amount": [Decimal("100.00")],
             "notes": [None],
         })
@@ -199,6 +202,7 @@ class TestReplaceMode:
         new_df = pd.DataFrame({
             "period": ["2026-12"],
             "category": ["Healthcare"],
+            "description": ["Pharmacy"],
             "budget_amount": [Decimal("100.00")],
             "notes": [None],
         })
@@ -487,27 +491,28 @@ class TestUpsertMode:
         )
 
         # Second write: 2 overlapping + 1 new = should still have 4 total
-        mixed_df = sample_transactions_df.iloc[[0, 1]].copy()  # 2 overlapping
-        new_row = pd.DataFrame({
-            "transaction_id": ["tx004"],
-            "source": ["Cash"],
-            "account": ["wallet"],
-            "created_date": [datetime(2026, 9, 4, 13, 0, 0)],
-            "transaction_date": [None],
-            "description": ["New transaction"],
-            "amount": [Decimal("-10.00")],
-            "currency": ["EUR"],
-            "source_file": ["cash.csv"],
-            "source_period": ["2026-09"],
-            "ingestion_timestamp": [datetime(2026, 9, 4, 15, 0, 0)],
-            "transaction_type": [None],
-            "state": [None],
-            "fee": [None],
-            "notes": [None],
-            "location": [None],
-            "product": [None],
-        })
-        mixed_df = pd.concat([mixed_df, new_row], ignore_index=True)
+        mixed_df = sample_transactions_df.copy()
+        # Repurpose the third row as the new transaction (tx004) so no
+        # DataFrame concatenation is needed, avoiding pandas' deprecated
+        # dtype inference for all-NA columns.
+        new_values = {
+            "transaction_id": "tx004",
+            "source": "Cash",
+            "account": "wallet",
+            "created_date": datetime(2026, 9, 4, 13, 0, 0),
+            "transaction_date": None,
+            "description": "New transaction",
+            "amount": Decimal("-10.00"),
+            "currency": "EUR",
+            "source_file": "cash.csv",
+            "source_period": "2026-09",
+            "ingestion_timestamp": datetime(2026, 9, 4, 15, 0, 0),
+            "transaction_type": None,
+            "state": None,
+            "product": None,
+        }
+        for column, value in new_values.items():
+            mixed_df.loc[2, column] = value
 
         writer.write(
             in_memory_connection,

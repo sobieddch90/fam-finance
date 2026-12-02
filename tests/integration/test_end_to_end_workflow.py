@@ -29,7 +29,11 @@ def test_workspace(tmp_path):
 
     # Create a test managed input CSV
     budget_file = input_dir / "budget.csv"
-    budget_file.write_text("period,category,budget_amount\n2026-08,Groceries,500.00\n")
+    budget_file.write_text(
+        "period,category,description,budget_amount,notes\n"
+        "2026-08,Groceries,Supermarket,350.00,\n"
+        "2026-08,Groceries,Bakery,150.00,\n"
+    )
 
     # Create a simple contract for the CSV
     csv_contract = contracts_dir / "test_transactions.yml"
@@ -122,9 +126,10 @@ def test_end_to_end_managed_input_workflow(test_workspace):
     reader = CsvReader()
     df = reader.read(budget_file.file_path, contract)
 
-    assert len(df) == 1
+    assert len(df) == 2
     assert "period" in df.columns
     assert "category" in df.columns
+    assert "description" in df.columns
     assert "budget_amount" in df.columns
 
     # Step 4: Validate

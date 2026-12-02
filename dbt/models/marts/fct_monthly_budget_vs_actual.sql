@@ -7,7 +7,7 @@ WITH budget AS (
             need_want,
             budget_amount
     FROM
-            {{ ref('fct_budget') }}
+            {{ ref('fct_budget_aggregated') }}
 ),
 actual_expenses AS (
     SELECT

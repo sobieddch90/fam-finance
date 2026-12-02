@@ -1,34 +1,33 @@
 version: 2
-
 models:
   - name: fct_budget
-    description: Budget fact containing the planned budget amount for each expense category and reporting period.
-
+    description: >
+      Budget fact at line-item grain. Each row is one budgeted movement
+      identified by (period, category, description). Consumers that need
+      amounts at (period, category) grain must use fct_budget_aggregated.
     columns:
       - name: period
         description: Reporting period to which the budget applies.
         tests:
           - not_null
-
       - name: category
-        description: Expense category for which the budget amount is defined.
+        description: Expense category for which the budget line item is defined.
         tests:
           - not_null
-
+      - name: description
+        description: Budget line item within the category. Part of the primary key.
+        tests:
+          - not_null
       - name: category_group
         description: Higher-level grouping associated with the budget category.
-
       - name: expense_type
         description: Expense type associated with the budget category.
-
       - name: need_want
         description: Classification indicating whether the budget category represents
           a need or a want.
-
       - name: budget_amount
-        description: Budgeted amount for the category and reporting period.
+        description: Budgeted amount for the line item and reporting period.
         tests:
           - not_null
-
       - name: notes
-        description: Additional notes associated with the budget record.
+        description: Additional notes associated with the budget line item.
